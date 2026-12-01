@@ -11,6 +11,8 @@ public enum NotificationType {
     // registration & lists
     CHALLENGE_RECEIVED,
     LIST_STATUS_CHANGED,
+    /** An erratum (changed point costs) made the player's list illegal. */
+    LIST_FLAGGED_BY_ERRATA,
     PROMOTED_FROM_WAITLIST,
     TEAM_INVITATION,
     LINEUP_REQUIRED,
@@ -30,5 +32,7 @@ public enum NotificationType {
     NEW_REGISTRATION,
     RESULT_DISPUTED,
     WARBAND_SUBMITTED,
+    /** An erratum made some lists of the organizer's tournament illegal. */
+    LISTS_FLAGGED_BY_ERRATA,
     JUDGE_CALL
 }

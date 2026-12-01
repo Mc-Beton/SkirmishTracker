@@ -323,6 +323,27 @@ Pełny opis: `docs/online-play.md`. W skrócie:
   Opis: `docs/online-play.md` §10. Sprawdzone: `rules/` 85 testów, `tsc`, `eslint`. **Nieuruchomione:** Java
   (`GameMapStore`, `GameMapController`, zmiany w `TableService.create`), V29, kreator w przeglądarce.
 
+## 6j. Punkty postaci i przedmiotów z panelu admina (/admin/costs, 30.11.2026)
+
+- **Po co:** koszty zmienia się w sezonie bez wdrażania. Każda zmiana to errata (`army_errata`, migracja `V33`):
+  **poprawka** wchodzi od razu, **errata z datą** czeka (`SCHEDULED`) i wchodzi sama (`ArmyErrataService.applyDue`,
+  co minutę); do tego czasu można ją wycofać. Tylko rola `ADMIN` (`/api/admin/army/**`), zapis w dzienniku zmian.
+- **Model:** aktualne koszty = `eldfall-armies.json` (Excel) + wszystkie errata `APPLIED` w kolejności wejścia
+  w życie (`ArmyOverlay`, czysta funkcja). Zmiana to łatka (`ArmyChange`): punkty, koszt obniżony, limit, nazwa,
+  frakcje, wycofanie z gry, nowa postać/przedmiot (kod z nazwy, jak w `import_units.py`). `ContentService.armies()`
+  zwraca już wynik – reszta kodu (rozpiski, gry własne, raporty) czyta koszty jak dotąd.
+- **Wycofane** pozycje znikają z list wyboru, ale zostają w `units`/`items`, żeby stare rozpiski i raporty miały nazwy.
+- **Przeliczenie** (`WarbandRecheck`): gdy errata wchodzi w życie, rozpiski turniejów niezakończonych dostają nową
+  sumę; te, które zmiana zepsuła (ponad limit, wycofana pozycja, nowy limit sztuk) → `NEEDS_FIX` + powiadomienia
+  `LIST_FLAGGED_BY_ERRATA` (gracz) i `LISTS_FLAGGED_BY_ERRATA` (organizatorzy). Turnieje zakończone i anulowane,
+  drużyny wybrane na mecz (`match_parties`) i rozpiski w grach własnych zostają bez zmian.
+- **Excel dalej działa** jako baza: po `import_units.py` i wdrożeniu errata nakładają się na nowe dane, więc pozycja
+  zmieniona w panelu zachowuje wartość z panelu.
+- Nowa postać z panelu nie ma statystyk do gry online (plakietka w panelu) – dopisuje się je w `tools/make_profiles.py`.
+- `/api/content/armies` ma teraz cache 1 minuta (było 1 h).
+- Testy: `ArmyOverlayTest`. **Nieuruchomione u mnie:** kompilacja backendu i `./gradlew test` (brak JDK 21);
+  frontend: `tsc --noEmit`, eslint i parytet PL/EN przechodzą. Panel nie był jeszcze klikany w przeglądarce.
+
 ## 7. Dokumentacja w repo
 
 - `docs/game-content-model.md` – model treści gry (frakcje, postacie, scheme, scenariusze).

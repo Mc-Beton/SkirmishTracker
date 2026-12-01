@@ -23,15 +23,28 @@ public class ContentService {
     }
 
     private final GameContent content;
-    private final ArmyContent armies;
+    /** Army lists as imported from the spreadsheets (tools/import_units.py). */
+    private final ArmyContent baseArmies;
+    /** Imported lists with the applied errata on top (ArmyErrataService swaps it when an erratum takes effect). */
+    private volatile ArmyContent armies;
 
     public ContentService(ObjectMapper mapper) throws IOException {
         try (InputStream in = new ClassPathResource("content/eldfall-core.json").getInputStream()) {
             this.content = mapper.readValue(in, GameContent.class);
         }
         try (InputStream in = new ClassPathResource("content/eldfall-armies.json").getInputStream()) {
-            this.armies = mapper.readValue(in, ArmyContent.class);
+            this.baseArmies = mapper.readValue(in, ArmyContent.class);
         }
+        this.armies = baseArmies;
+    }
+
+    public ArmyContent baseArmies() {
+        return baseArmies;
+    }
+
+    /** Called by ArmyErrataService at startup and whenever an erratum takes effect. */
+    public void replaceArmies(ArmyContent current) {
+        this.armies = java.util.Objects.requireNonNull(current);
     }
 
     public GameContent content() {

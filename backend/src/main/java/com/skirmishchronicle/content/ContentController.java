@@ -28,7 +28,8 @@ public class ContentController {
     @GetMapping("/armies")
     public ResponseEntity<ArmyContent> armies() {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())
+                // Costs change from the admin panel (errata), so browsers may reuse them only briefly.
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.MINUTES).cachePublic())
                 .body(content.armies());
     }
 }

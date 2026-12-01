@@ -22,7 +22,7 @@ export function themeColorOf(system: GameSystem): string {
 
 /** Pages that exist only for Eldfall (information modules, online play, official program, own games). */
 export const ELDFALL_ONLY_PATHS = ["/scenarios", "/seasons", "/games", "/lists", "/tables", "/maps", "/admin/table",
-  "/admin/reports"];
+  "/admin/reports", "/admin/costs"];
 
 export function isEldfallOnlyPath(pathname: string): boolean {
   return ELDFALL_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

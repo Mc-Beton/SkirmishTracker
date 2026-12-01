@@ -79,8 +79,8 @@ public class AnalyticsService {
     private final SchemeDrawRepository schemeDraws;
     private final MatchPartyRepository parties;
     private final com.skirmishchronicle.friendly.FriendlyTurnScoreRepository friendlyTurns;
-    private final Map<String, ArmyContent.Unit> unitByCode = new HashMap<>();
-    private final Map<String, ArmyContent.Item> itemByCode = new HashMap<>();
+    /** Costs are read on every use – they change when an erratum takes effect. */
+    private final ContentService content;
     private volatile Cache cache;
 
     public AnalyticsService(RatingService ratings, TournamentRepository tournaments, MatchRepository matches,
@@ -99,8 +99,7 @@ public class AnalyticsService {
         this.warbands = warbands;
         this.friendly = friendly;
         this.mapper = mapper;
-        content.armies().units().forEach(u -> unitByCode.put(u.code(), u));
-        content.armies().items().forEach(i -> itemByCode.put(i.code(), i));
+        this.content = content;
     }
 
     @Transactional(readOnly = true)
@@ -304,13 +303,13 @@ public class AnalyticsService {
             String code = u.path("unit").asText();
             boolean leader = u.path("leader").asBoolean(false);
             units.add(code);
-            ArmyContent.Unit unit = unitByCode.get(code);
+            ArmyContent.Unit unit = content.unit(code).orElse(null);
             unitPoints += unit == null ? 0 : unit.points();
             for (JsonNode i : u.path("items")) {
                 String itemCode = i.path("item").asText();
                 boolean reduced = i.path("reduced").asBoolean(false);
                 items.add(new SideFact.ItemUse(itemCode, code, leader, reduced));
-                ArmyContent.Item item = itemByCode.get(itemCode);
+                ArmyContent.Item item = content.item(itemCode).orElse(null);
                 if (item != null) {
                     itemPoints += reduced && item.reducedPoints() != null ? item.reducedPoints() : item.points();
                 }
