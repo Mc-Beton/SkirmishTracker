@@ -344,6 +344,29 @@ Pełny opis: `docs/online-play.md`. W skrócie:
 - Testy: `ArmyOverlayTest`. **Nieuruchomione u mnie:** kompilacja backendu i `./gradlew test` (brak JDK 21);
   frontend: `tsc --noEmit`, eslint i parytet PL/EN przechodzą. Panel nie był jeszcze klikany w przeglądarce.
 
+## 6k. Zgłoszenia błędów i uwag (30.11.2026)
+
+- **Dla kogo:** tylko zalogowani. Przycisk „Zgłoś błąd” w lewym dolnym rogu każdej strony
+  (`components/feedback/feedback-button.tsx`, w `app/layout.tsx`), strona `/feedback` (moje zgłoszenia, link w stopce),
+  panel `/admin/feedback` (tylko `ADMIN`). Formularz `/support` zostaje dla gości bez zmian.
+- **Zgłoszenie** (`feedback_reports`, migracja `V34`, pakiet `feedback`): rodzaj wybiera zgłaszający
+  (błąd / uwaga / pytanie / błąd w danych gry), moduł zgaduje serwer z adresu strony (`FeedbackReport.Area.ofPath`),
+  wagę, status, notatkę wewnętrzną, odpowiedź, „duplikat #N” i „naprawione w wersji” ustawia admin. Numer z sekwencji.
+- **Kontekst automatyczny** (JSON): ścieżka strony (bez query – mogą tam być tokeny), system gry, wersja, przeglądarka
+  (z nagłówka żądania), rozmiar ekranu, język, ostatnie 10 błędów przeglądarki.
+- **Zrzut ekranu:** opcjonalny, PNG/JPG/WebP do 4 MB (plik albo wklejenie ze schowka), osobna tabela
+  `feedback_screenshots`, typ wykrywany z bajtów (`ImageCheck`), widzi go tylko admin; usuwany 180 dni po zamknięciu
+  zgłoszenia. Dołączany drugim żądaniem (`PUT /api/feedback/{id}/screenshot`) przez autora, do 15 minut.
+- **Powiadomienia:** `FEEDBACK_NEW` do adminów (+ mail na `supportInbox`), `FEEDBACK_UPDATED` do zgłaszającego przy
+  zmianie statusu lub odpowiedzi. Limit: 10 zgłoszeń na godzinę na użytkownika.
+- **Awarie automatyczne** (`client_errors`): `ErrorCapture` łapie `error`, `unhandledrejection` i błędy z granicy błędów
+  strony (`app/error.tsx`), wysyła `POST /api/client-errors` (tylko zalogowani, max 5 na załadowanie strony, 30/h na
+  użytkownika). Ten sam błąd (odcisk: treść + góra stosu bez id, liczb i hashy buildów) = jeden wiersz z licznikiem;
+  naprawiony, który wróci, otwiera się ponownie; ignorowany zostaje ignorowany. Kasowane po 90 dniach bez wystąpień.
+- Testy: `FeedbackRulesTest`. **Nieuruchomione u mnie:** kompilacja backendu i `./gradlew test` (brak JDK 21);
+  frontend: `tsc --noEmit`, eslint, parytet PL/EN przechodzą. Nieklikane w przeglądarce – sprawdzić zwłaszcza, czy
+  przycisk nie zasłania niczego na ekranie gry online (`fixed bottom-3 left-3 z-[60]`).
+
 ## 7. Dokumentacja w repo
 
 - `docs/game-content-model.md` – model treści gry (frakcje, postacie, scheme, scenariusze).

@@ -9,6 +9,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { OfflineStatus } from "@/components/pwa/offline-status";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker";
+import { ErrorCapture } from "@/components/feedback/error-capture";
+import { FeedbackButton } from "@/components/feedback/feedback-button";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,6 +47,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <ServiceWorkerRegistration />
             <main className="flex flex-1 flex-col">{children}</main>
             <SiteFooter />
+            <ErrorCapture />
+            <FeedbackButton />
           </AuthProvider>
           </GameSystemProvider>
         </NextIntlClientProvider>

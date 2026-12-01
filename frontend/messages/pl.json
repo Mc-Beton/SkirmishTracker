@@ -24,7 +24,8 @@
     "tableLibrary": "Teren",
     "maps3d": "Mapy 3D",
     "teams": "Drużyny",
-    "costs": "Punkty"
+    "costs": "Punkty",
+    "feedback": "Zgłoszenia"
   },
   "home": {
     "headline": "Prowadź turnieje bez kartki i kalkulatora",
@@ -402,6 +403,12 @@
     "ERRATA_UNKNOWN_ENTRY": "Zmiana dotyczy pozycji, której nie ma na liście. Odśwież stronę.",
     "ERRATA_NOT_FOUND": "Nie znaleziono tej erraty.",
     "ERRATA_NOT_SCHEDULED": "Tej erraty nie można już wycofać – weszła w życie albo została wycofana.",
+    "FEEDBACK_MESSAGE_LENGTH": "Opis musi mieć od 10 do 5000 znaków.",
+    "FEEDBACK_INVALID": "Zgłoszenie zawiera nieprawidłowe dane.",
+    "FEEDBACK_NOT_FOUND": "Nie znaleziono tego zgłoszenia.",
+    "FEEDBACK_SCREENSHOT_LOCKED": "Do tego zgłoszenia nie można już dołączyć zrzutu ekranu.",
+    "FEEDBACK_SCREENSHOT_INVALID": "Zrzut ekranu musi być plikiem PNG, JPG lub WebP do 4 MB.",
+    "FEEDBACK_DUPLICATE_NOT_FOUND": "Podaj numer istniejącego zgłoszenia, którego to jest duplikatem.",
     "NOT_A_DUMMY": "Zmienić nazwę można tylko graczowi testowemu."
   },
   "tournaments": {
@@ -1402,7 +1409,9 @@
       "CLUB_REQUEST": "{player} prosi o przyjęcie do drużyny {team}.",
       "CLUB_DECISION": "Drużyna {team}: {accepted, select, true {zostałeś(-aś) przyjęty(-a)} other {prośba o przyjęcie została odrzucona}}.",
       "LIST_FLAGGED_BY_ERRATA": "{tournament}: po zmianie punktów ({errata}) Twoja rozpiska wymaga poprawy.",
-      "LISTS_FLAGGED_BY_ERRATA": "{tournament}: po zmianie punktów ({errata}) rozpiski do poprawy: {count}."
+      "LISTS_FLAGGED_BY_ERRATA": "{tournament}: po zmianie punktów ({errata}) rozpiski do poprawy: {count}.",
+      "FEEDBACK_NEW": "Nowe zgłoszenie #{number} od {player}.",
+      "FEEDBACK_UPDATED": "Twoje zgłoszenie #{number}: {status, select, CONFIRMED {potwierdzone} IN_PROGRESS {w toku} FIXED {naprawione} REJECTED {odrzucone} DUPLICATE {duplikat} other {jest odpowiedź}}."
     }
   },
   "offline": {
@@ -1430,7 +1439,8 @@
     "disclaimer": "Nieoficjalny projekt fanowski, stworzony przez fana gry. Eldfall Chronicles oraz powiązane elementy należą do ich właścicieli.",
     "support": "Kontakt",
     "terms": "Regulamin",
-    "disclaimerBoltAction": "Nieoficjalny projekt fanowski. Bolt Action jest znakiem towarowym Warlord Games; aplikacja nie jest z nimi powiązana."
+    "disclaimerBoltAction": "Nieoficjalny projekt fanowski. Bolt Action jest znakiem towarowym Warlord Games; aplikacja nie jest z nimi powiązana.",
+    "feedback": "Moje zgłoszenia"
   },
   "support": {
     "title": "Kontakt",
@@ -2956,5 +2966,126 @@
     "chRetired": "wycofane z gry",
     "chRestored": "przywrócone do gry",
     "chRenamed": "zmiana nazwy"
+  },
+  "feedback": {
+    "button": "Zgłoś błąd",
+    "title": "Zgłoś błąd lub uwagę",
+    "close": "Zamknij",
+    "sent": "Dziękujemy! Zgłoszenie #{number} zostało zapisane.",
+    "shotFailed": "Zgłoszenie jest zapisane, ale zrzutu ekranu nie udało się dołączyć.",
+    "myReports": "Moje zgłoszenia",
+    "another": "Kolejne zgłoszenie",
+    "type": "Rodzaj",
+    "types": {
+      "BUG": "Błąd",
+      "IDEA": "Uwaga lub pomysł",
+      "QUESTION": "Pytanie",
+      "GAME_DATA": "Błąd w danych gry"
+    },
+    "whatHappened": "Co się stało?",
+    "message": "Treść",
+    "placeholders": {
+      "BUG": "Co robiłeś(-aś) i co poszło nie tak? Najlepiej krok po kroku.",
+      "IDEA": "Co warto zmienić lub dodać?",
+      "QUESTION": "O co chcesz zapytać?",
+      "GAME_DATA": "Która postać, przedmiot lub zasada ma złe dane i jakie powinny być?"
+    },
+    "expected": "Czego się spodziewałeś(-aś)? (opcjonalnie)",
+    "screenshot": "Zrzut ekranu (opcjonalnie)",
+    "shotAttached": "Dołączono: {name} ({kb} kB)",
+    "shotRemove": "Usuń",
+    "shotHint": "PNG, JPG lub WebP do 4 MB. Możesz też wkleić obrazek ze schowka w pole z opisem.",
+    "shotInvalid": "Zrzut ekranu musi być plikiem PNG, JPG lub WebP do 4 MB.",
+    "autoContext": "Do zgłoszenia dołączymy automatycznie: adres tej strony, system gry, wersję aplikacji, przeglądarkę, rozmiar ekranu i ostatnie błędy przeglądarki.",
+    "send": "Wyślij zgłoszenie",
+    "sending": "Wysyłanie…",
+    "statuses": {
+      "NEW": "nowe",
+      "CONFIRMED": "potwierdzone",
+      "IN_PROGRESS": "w toku",
+      "FIXED": "naprawione",
+      "REJECTED": "odrzucone",
+      "DUPLICATE": "duplikat"
+    },
+    "modules": {
+      "TOURNAMENTS": "Turnieje",
+      "LEAGUES": "Ligi i sezony",
+      "LISTS": "Rozpiski",
+      "GAMES": "Moje gry",
+      "ONLINE_GAME": "Gra online",
+      "MAPS": "Mapy i teren",
+      "REPORTS": "Raporty",
+      "ACCOUNT": "Konto i gracze",
+      "OTHER": "Inne"
+    },
+    "severities": {
+      "BLOCKER": "blokuje",
+      "MAJOR": "poważny",
+      "MINOR": "drobny",
+      "COSMETIC": "kosmetyka"
+    },
+    "mine": {
+      "title": "Moje zgłoszenia",
+      "lead": "Błędy i uwagi, które zgłosiłeś(-aś), z ich statusem i odpowiedzią.",
+      "signIn": "Zaloguj się, aby zgłaszać błędy i widzieć swoje zgłoszenia.",
+      "login": "Zaloguj się",
+      "empty": "Nie masz jeszcze zgłoszeń. Przycisk „Zgłoś błąd” jest w lewym dolnym rogu każdej strony.",
+      "fixedIn": "Naprawione w wersji {version}.",
+      "duplicateOf": "To samo co zgłoszenie #{number}.",
+      "reply": "Odpowiedź"
+    },
+    "admin": {
+      "title": "Zgłoszenia",
+      "lead": "Błędy i uwagi od testerów oraz awarie zapisane automatycznie.",
+      "forbidden": "Ta strona jest dostępna tylko dla administratora portalu.",
+      "counts": {
+        "fresh": "nowe",
+        "open": "otwarte",
+        "blockers": "blokujące",
+        "errors": "otwarte awarie"
+      },
+      "reports": "Zgłoszenia",
+      "errors": "Awarie automatyczne",
+      "status": "Status",
+      "openOnly": "Otwarte",
+      "all": "Wszystkie",
+      "module": "Moduł",
+      "severity": "Waga",
+      "noSeverity": "nieustalona",
+      "search": "Szukaj",
+      "noReports": "Brak zgłoszeń dla tych filtrów.",
+      "page": "Strona",
+      "system": "System i wersja",
+      "screen": "Ekran",
+      "browser": "Przeglądarka",
+      "consoleErrors": "Ostatnie błędy przeglądarki",
+      "fixedIn": "Naprawione w wersji",
+      "duplicateOf": "Duplikat zgłoszenia nr",
+      "reply": "Odpowiedź dla zgłaszającego",
+      "note": "Notatka wewnętrzna (widoczna tylko tutaj)",
+      "notifyHint": "Zgłaszający dostanie powiadomienie, gdy zmienisz status albo odpowiedź.",
+      "save": "Zapisz",
+      "errorsLead": "Nieobsłużone błędy z przeglądarek zalogowanych użytkowników. Ten sam błąd to jeden wiersz z licznikiem; naprawiony błąd, który wróci, otwiera się ponownie.",
+      "showClosedErrors": "Pokaż też naprawione i ignorowane",
+      "noErrors": "Brak awarii.",
+      "errorStatuses": {
+        "OPEN": "otwarta",
+        "RESOLVED": "naprawiona",
+        "IGNORED": "ignorowana"
+      },
+      "lastSeen": "ostatnio {date}",
+      "firstSeen": "pierwszy raz {date}",
+      "less": "Zwiń",
+      "details": "Szczegóły",
+      "resolve": "Naprawione",
+      "ignore": "Ignoruj",
+      "reopen": "Otwórz ponownie"
+    },
+    "crash": {
+      "title": "Coś poszło nie tak",
+      "lead": "Ta strona napotkała błąd. Zapisaliśmy go automatycznie.",
+      "retry": "Spróbuj ponownie",
+      "report": "Opisz, co się stało"
+    }
   }
 }

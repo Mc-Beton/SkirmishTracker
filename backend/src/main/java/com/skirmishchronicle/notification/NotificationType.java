@@ -34,5 +34,10 @@ public enum NotificationType {
     WARBAND_SUBMITTED,
     /** An erratum made some lists of the organizer's tournament illegal. */
     LISTS_FLAGGED_BY_ERRATA,
-    JUDGE_CALL
+    JUDGE_CALL,
+    // feedback
+    /** To the admins: a tester sent a report. */
+    FEEDBACK_NEW,
+    /** To the reporter: the status changed or the admin answered. */
+    FEEDBACK_UPDATED
 }

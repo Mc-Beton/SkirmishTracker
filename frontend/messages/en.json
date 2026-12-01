@@ -24,7 +24,8 @@
     "tableLibrary": "Terrain",
     "maps3d": "3D maps",
     "teams": "Teams",
-    "costs": "Points"
+    "costs": "Points",
+    "feedback": "Feedback"
   },
   "home": {
     "headline": "Run tournaments without paper and calculators",
@@ -402,6 +403,12 @@
     "ERRATA_UNKNOWN_ENTRY": "A change refers to an entry that is not on the list. Refresh the page.",
     "ERRATA_NOT_FOUND": "This errata was not found.",
     "ERRATA_NOT_SCHEDULED": "This errata can no longer be withdrawn – it is in effect or was withdrawn.",
+    "FEEDBACK_MESSAGE_LENGTH": "The description must be 10 to 5000 characters long.",
+    "FEEDBACK_INVALID": "The report contains invalid data.",
+    "FEEDBACK_NOT_FOUND": "This report was not found.",
+    "FEEDBACK_SCREENSHOT_LOCKED": "A screenshot can no longer be attached to this report.",
+    "FEEDBACK_SCREENSHOT_INVALID": "The screenshot must be a PNG, JPG or WebP file up to 4 MB.",
+    "FEEDBACK_DUPLICATE_NOT_FOUND": "Enter the number of an existing report this one duplicates.",
     "NOT_A_DUMMY": "Only a dummy player can be renamed."
   },
   "tournaments": {
@@ -1402,7 +1409,9 @@
       "CLUB_REQUEST": "{player} asks to join the team {team}.",
       "CLUB_DECISION": "Team {team}: {accepted, select, true {you have been accepted} other {your request was declined}}.",
       "LIST_FLAGGED_BY_ERRATA": "{tournament}: after a points change ({errata}) your list needs a fix.",
-      "LISTS_FLAGGED_BY_ERRATA": "{tournament}: after a points change ({errata}) lists to fix: {count}."
+      "LISTS_FLAGGED_BY_ERRATA": "{tournament}: after a points change ({errata}) lists to fix: {count}.",
+      "FEEDBACK_NEW": "New report #{number} from {player}.",
+      "FEEDBACK_UPDATED": "Your report #{number}: {status, select, CONFIRMED {confirmed} IN_PROGRESS {in progress} FIXED {fixed} REJECTED {rejected} DUPLICATE {duplicate} other {there is an answer}}."
     }
   },
   "offline": {
@@ -1430,7 +1439,8 @@
     "disclaimer": "Unofficial fan-made project, created by a fan of the game. Eldfall Chronicles and its related elements belong to their respective owners.",
     "support": "Support",
     "terms": "Terms and conditions of use",
-    "disclaimerBoltAction": "Unofficial fan project. Bolt Action is a trademark of Warlord Games; this app is not affiliated with them."
+    "disclaimerBoltAction": "Unofficial fan project. Bolt Action is a trademark of Warlord Games; this app is not affiliated with them.",
+    "feedback": "My reports"
   },
   "support": {
     "title": "Support",
@@ -2956,5 +2966,126 @@
     "chRetired": "withdrawn from play",
     "chRestored": "brought back",
     "chRenamed": "renamed"
+  },
+  "feedback": {
+    "button": "Report a problem",
+    "title": "Report a problem or a remark",
+    "close": "Close",
+    "sent": "Thank you! Report #{number} has been saved.",
+    "shotFailed": "The report is saved, but the screenshot could not be attached.",
+    "myReports": "My reports",
+    "another": "Another report",
+    "type": "Kind",
+    "types": {
+      "BUG": "Bug",
+      "IDEA": "Remark or idea",
+      "QUESTION": "Question",
+      "GAME_DATA": "Wrong game data"
+    },
+    "whatHappened": "What happened?",
+    "message": "Message",
+    "placeholders": {
+      "BUG": "What were you doing and what went wrong? Step by step if you can.",
+      "IDEA": "What should be changed or added?",
+      "QUESTION": "What would you like to ask?",
+      "GAME_DATA": "Which character, item or rule has wrong data, and what should it be?"
+    },
+    "expected": "What did you expect? (optional)",
+    "screenshot": "Screenshot (optional)",
+    "shotAttached": "Attached: {name} ({kb} kB)",
+    "shotRemove": "Remove",
+    "shotHint": "PNG, JPG or WebP up to 4 MB. You can also paste a picture from the clipboard into the description field.",
+    "shotInvalid": "The screenshot must be a PNG, JPG or WebP file up to 4 MB.",
+    "autoContext": "We attach automatically: the address of this page, the game system, the app version, your browser, the screen size and the last browser errors.",
+    "send": "Send the report",
+    "sending": "Sending…",
+    "statuses": {
+      "NEW": "new",
+      "CONFIRMED": "confirmed",
+      "IN_PROGRESS": "in progress",
+      "FIXED": "fixed",
+      "REJECTED": "rejected",
+      "DUPLICATE": "duplicate"
+    },
+    "modules": {
+      "TOURNAMENTS": "Tournaments",
+      "LEAGUES": "Leagues and seasons",
+      "LISTS": "Lists",
+      "GAMES": "My games",
+      "ONLINE_GAME": "Online game",
+      "MAPS": "Maps and terrain",
+      "REPORTS": "Reports",
+      "ACCOUNT": "Account and players",
+      "OTHER": "Other"
+    },
+    "severities": {
+      "BLOCKER": "blocker",
+      "MAJOR": "major",
+      "MINOR": "minor",
+      "COSMETIC": "cosmetic"
+    },
+    "mine": {
+      "title": "My reports",
+      "lead": "Bugs and remarks you reported, with their status and the answer.",
+      "signIn": "Sign in to report problems and see your reports.",
+      "login": "Sign in",
+      "empty": "You have no reports yet. The “Report a problem” button is in the bottom-left corner of every page.",
+      "fixedIn": "Fixed in version {version}.",
+      "duplicateOf": "Same as report #{number}.",
+      "reply": "Answer"
+    },
+    "admin": {
+      "title": "Feedback",
+      "lead": "Bugs and remarks from testers, and crashes recorded automatically.",
+      "forbidden": "This page is available to the portal administrator only.",
+      "counts": {
+        "fresh": "new",
+        "open": "open",
+        "blockers": "blockers",
+        "errors": "open crashes"
+      },
+      "reports": "Reports",
+      "errors": "Automatic crashes",
+      "status": "Status",
+      "openOnly": "Open",
+      "all": "All",
+      "module": "Module",
+      "severity": "Severity",
+      "noSeverity": "not set",
+      "search": "Search",
+      "noReports": "No reports match these filters.",
+      "page": "Page",
+      "system": "System and version",
+      "screen": "Screen",
+      "browser": "Browser",
+      "consoleErrors": "Last browser errors",
+      "fixedIn": "Fixed in version",
+      "duplicateOf": "Duplicate of report no.",
+      "reply": "Answer to the reporter",
+      "note": "Internal note (visible only here)",
+      "notifyHint": "The reporter is notified when you change the status or the answer.",
+      "save": "Save",
+      "errorsLead": "Unhandled errors from the browsers of signed-in users. The same error is one row with a counter; a fixed error that comes back is reopened.",
+      "showClosedErrors": "Also show fixed and ignored",
+      "noErrors": "No crashes.",
+      "errorStatuses": {
+        "OPEN": "open",
+        "RESOLVED": "fixed",
+        "IGNORED": "ignored"
+      },
+      "lastSeen": "last {date}",
+      "firstSeen": "first {date}",
+      "less": "Less",
+      "details": "Details",
+      "resolve": "Fixed",
+      "ignore": "Ignore",
+      "reopen": "Reopen"
+    },
+    "crash": {
+      "title": "Something went wrong",
+      "lead": "This page ran into an error. We recorded it automatically.",
+      "retry": "Try again",
+      "report": "Describe what happened"
+    }
   }
 }

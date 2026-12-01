@@ -37,6 +37,7 @@ export function SiteHeader() {
       { href: "/tables", label: t("nav.tables") }] : []),
     ...(eldfall && me?.roles.includes("ADMIN") ? [{ href: "/admin/table", label: t("nav.tableLibrary") }, { href: "/admin/maps3d", label: t("nav.maps3d") }, { href: "/admin/costs", label: t("nav.costs") }] : []),
     ...(eldfall && reportRoles(me?.roles) ? [{ href: "/admin/reports", label: t("nav.reports") }] : []),
+    ...(me?.roles.includes("ADMIN") ? [{ href: "/admin/feedback", label: t("nav.feedback") }] : []),
   ];
 
   return (

@@ -61,6 +61,15 @@ public class MailService {
         send(inbox, "WarBracket – kontakt: " + m.getTopic(), body, m.getEmail());
     }
 
+    /** A short note to the support inbox (e.g. a new feedback report); nothing is sent when no inbox is set. */
+    public void sendToSupport(String subject, String body) {
+        String inbox = props.supportInbox();
+        if (inbox == null || inbox.isBlank()) {
+            return;
+        }
+        send(inbox, subject, body, null);
+    }
+
     private void send(String to, String subject, String body) {
         send(to, subject, body, null);
     }

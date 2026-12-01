@@ -17,6 +17,8 @@ export async function SiteFooter() {
         <span aria-hidden>·</span>
         <Link href="/terms" className={link}>{t("terms")}</Link>
         <span aria-hidden>·</span>
+        <Link href="/feedback" className={link}>{t("feedback")}</Link>
+        <span aria-hidden>·</span>
         <span>v{APP_VERSION}</span>
       </div>
     </footer>

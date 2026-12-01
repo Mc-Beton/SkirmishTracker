@@ -7,6 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    /** Ids of the users holding a global role (e.g. the admins to notify). */
+    @org.springframework.data.jpa.repository.Query("select u.id from User u join u.roles r where r = :role")
+    java.util.List<UUID> findIdsByRole(com.skirmishchronicle.identity.domain.Role role);
+
     Optional<User> findByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCase(String email);
