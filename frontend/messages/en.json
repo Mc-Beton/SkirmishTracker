@@ -392,7 +392,8 @@
     "CLUB_NO_REQUEST": "This player is no longer asking to join.",
     "CLUB_OWNER_CANNOT_LEAVE": "The owner cannot leave the team – hand it over to another member or dissolve it.",
     "CLUB_NOT_MEMBER": "This player is not in the team.",
-    "CLUB_TOO_MANY_OPEN": "Too many open invitations or requests – wait until some are answered."
+    "CLUB_TOO_MANY_OPEN": "Too many open invitations or requests – wait until some are answered.",
+    "NOT_A_DUMMY": "Only a dummy player can be renamed."
   },
   "tournaments": {
     "title": "Tournaments",
@@ -659,7 +660,9 @@
       "testInfo": "Test mode: add dummy players or invite other users by nickname. You enter the results of every game at its match and generate rounds as usual. Nothing goes to ELO, leagues or statistics.",
       "dummyCount": "Number of dummy players",
       "addDummies": "Add dummy players",
-      "dummiesHint": "Dummy players have no login – you enter their lists and results."
+      "dummiesHint": "Dummy players have no login – you enter their lists and results.",
+      "dummyName": "Dummy player's name",
+      "renameDummy": "Rename: {name}"
     },
     "listStatus": {
       "NOT_SUBMITTED": "None",

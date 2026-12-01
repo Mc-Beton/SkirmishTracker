@@ -398,6 +398,8 @@ export type Participant = {
   club: string | null;
   city: string | null;
   dropped: boolean;
+  /** Test-tournament placeholder player (the organizer can rename it). */
+  dummy: boolean;
 };
 
 export type AuditItem = { at: string; actorName: string; action: string; details: string | null };

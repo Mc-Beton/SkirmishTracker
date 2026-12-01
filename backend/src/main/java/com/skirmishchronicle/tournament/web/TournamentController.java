@@ -131,6 +131,15 @@ public class TournamentController {
         service.addDummies(CurrentUser.from(jwt), id, body.count());
     }
 
+    /** Test tournaments: renames a dummy player. */
+    @PutMapping("/{id}/participants/{participantId}/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void renameDummy(@PathVariable UUID id, @PathVariable UUID participantId,
+                            @AuthenticationPrincipal Jwt jwt,
+                            @Valid @RequestBody TournamentRequests.RenameDummyRequest body) {
+        service.renameDummy(CurrentUser.from(jwt), id, participantId, body.displayName());
+    }
+
     @PatchMapping("/{id}/participants/{participantId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateParticipant(@PathVariable UUID id, @PathVariable UUID participantId,

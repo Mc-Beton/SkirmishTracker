@@ -392,7 +392,8 @@
     "CLUB_NO_REQUEST": "Ten gracz nie prosi już o przyjęcie.",
     "CLUB_OWNER_CANNOT_LEAVE": "Właściciel nie może opuścić drużyny – przekaż ją innemu członkowi albo rozwiąż.",
     "CLUB_NOT_MEMBER": "Ten gracz nie należy do drużyny.",
-    "CLUB_TOO_MANY_OPEN": "Za dużo otwartych zaproszeń lub próśb – poczekaj, aż część zostanie rozpatrzona."
+    "CLUB_TOO_MANY_OPEN": "Za dużo otwartych zaproszeń lub próśb – poczekaj, aż część zostanie rozpatrzona.",
+    "NOT_A_DUMMY": "Zmienić nazwę można tylko graczowi testowemu."
   },
   "tournaments": {
     "title": "Turnieje",
@@ -659,7 +660,9 @@
       "testInfo": "Tryb testowy: dodaj graczy testowych albo zaproś innych użytkowników po nicku. Wyniki wszystkich gier wpiszesz sam przy każdym meczu, rundy generujesz jak zwykle. Nic nie trafia do ELO, lig ani statystyk.",
       "dummyCount": "Liczba graczy testowych",
       "addDummies": "Dodaj graczy testowych",
-      "dummiesHint": "Gracze „Dummy” nie mają konta do logowania – ich rozpiski i wyniki wpisujesz Ty."
+      "dummiesHint": "Gracze „Dummy” nie mają konta do logowania – ich rozpiski i wyniki wpisujesz Ty.",
+      "dummyName": "Nazwa gracza testowego",
+      "renameDummy": "Zmień nazwę: {name}"
     },
     "listStatus": {
       "NOT_SUBMITTED": "Brak",

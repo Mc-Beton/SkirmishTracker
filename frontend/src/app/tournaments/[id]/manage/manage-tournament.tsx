@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { Check, ExternalLink, Gavel, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Gavel, Pencil, Trash2, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,6 +68,8 @@ export function ManageTournament({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(justCreated ? t("form.created") : null);
   const [newPlayer, setNewPlayer] = useState("");
   const [dummyCount, setDummyCount] = useState("8");
+  // Test tournaments: inline rename of a dummy player (participant id + the name being typed).
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [pairA, setPairA] = useState("");
   const [pairB, setPairB] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
@@ -483,7 +485,40 @@ export function ManageTournament({ id }: { id: string }) {
                       {p.status === "WAITLIST" ? `R${i + 1 - tournament.registeredCount}` : i + 1}
                     </td>
                     <td className="py-2 pr-2 [overflow-wrap:anywhere] sm:pr-3">
-                      {p.displayName}
+                      {renaming?.id === p.id ? (
+                        <form method="post" className="flex items-center gap-1"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const name = renaming.name.trim();
+                            if (!name) return;
+                            void run(async () => {
+                              await api("PUT", `/api/tournaments/${id}/participants/${p.id}/name`, { displayName: name });
+                              setRenaming(null);
+                            });
+                          }}>
+                          <Input aria-label={tm("dummyName")} value={renaming.name} autoFocus minLength={3} maxLength={32} className="h-8 min-w-0"
+                            onChange={(e) => setRenaming({ id: p.id, name: e.target.value })}
+                            onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }} />
+                          <Button type="submit" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={tm("save")}>
+                            <Check aria-hidden />
+                          </Button>
+                          <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={tm("cancel")}
+                            onClick={() => setRenaming(null)}>
+                            <X aria-hidden />
+                          </Button>
+                        </form>
+                      ) : (
+                        <>
+                          {p.displayName}
+                          {p.dummy && tournament.test && (
+                            <button type="button" className="ml-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
+                              aria-label={tm("renameDummy", { name: p.displayName })}
+                              onClick={() => setRenaming({ id: p.id, name: p.displayName })}>
+                              <Pencil className="size-3.5" aria-hidden />
+                            </button>
+                          )}
+                        </>
+                      )}
                       {p.listStatus && p.listStatus !== "NOT_SUBMITTED" && (
                         <Link href={`/tournaments/${id}/warbands/${p.userId}`} className="block text-xs text-primary hover:underline sm:ml-2 sm:inline">
                           {tm("showList")}

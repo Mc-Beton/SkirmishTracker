@@ -73,7 +73,9 @@ public final class TournamentViews {
     /** paid/listStatus are only filled in for the organizer. */
     public record Participant(UUID id, UUID userId, String displayName, ParticipantStatus status,
                               Instant registeredAt, Boolean paid, ListStatus listStatus, String club, String city,
-                              boolean dropped) {
+                              boolean dropped,
+                              /** Test-tournament placeholder player (the organizer may rename it). */
+                              boolean dummy) {
     }
 
     public record AuditItem(Instant at, String actorName, String action, String details) {

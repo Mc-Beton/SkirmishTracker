@@ -200,6 +200,11 @@ public final class TournamentRequests {
     public record DummiesRequest(@NotNull @Min(1) @Max(64) Integer count) {
     }
 
+    /** Same rules as a player's nickname. */
+    public record RenameDummyRequest(
+            @NotBlank @Size(min = 3, max = 32) @Pattern(regexp = "^[\\p{L}\\p{N} _.-]+$") String displayName) {
+    }
+
     /** status: REGISTERED approves a waiting player, WAITLIST moves an approved one back (before round 1). */
     public record UpdateParticipantRequest(Boolean paid, ListStatus listStatus,
                                            com.skirmishchronicle.tournament.domain.ParticipantStatus status) {

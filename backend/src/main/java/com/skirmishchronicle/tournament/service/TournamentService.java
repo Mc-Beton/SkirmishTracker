@@ -280,12 +280,16 @@ public class TournamentService {
         Tournament t = visible(viewer, id);
         boolean manager = canManage(viewer, t);
         List<TournamentParticipant> rows = participants.findByTournamentIdOrderByStatusAscRegisteredAtAsc(id);
-        Map<UUID, String> names = displayNames(rows.stream().map(TournamentParticipant::getUserId).toList());
+        Map<UUID, User> people = users.findAllById(rows.stream().map(TournamentParticipant::getUserId)
+                .collect(Collectors.toSet())).stream().collect(Collectors.toMap(User::getId, u -> u));
+        Map<UUID, String> names = new HashMap<>();
+        people.forEach((uid, u) -> names.put(uid, u.getDisplayName()));
         return rows.stream().map(p -> new TournamentViews.Participant(p.getId(), p.getUserId(),
                 names.getOrDefault(p.getUserId(), "?"), p.getStatus(), p.getRegisteredAt(),
                 manager ? p.isPaid() : null, manager ? p.getListStatus() : null, p.getClub(),
                 // City (from the public profile) is shown in the participant list.
-                p.getCity(), p.isDropped())).toList();
+                p.getCity(), p.isDropped(),
+                people.containsKey(p.getUserId()) && people.get(p.getUserId()).isDummy())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -419,6 +423,32 @@ public class TournamentService {
             participants.save(p);
         }
         audit.record(actor.id(), AUDIT_TYPE, id, "DUMMIES_ADDED", String.valueOf(count));
+    }
+
+    /**
+     * Test tournaments: the organizer renames one of its dummy players (same rules as a nickname: unique,
+     * letters / digits / space / . _ -).
+     */
+    @Transactional
+    public void renameDummy(CurrentUser actor, UUID id, UUID participantId, String displayName) {
+        Tournament t = lockManaged(actor, id);
+        if (!t.isTest()) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_A_TEST_TOURNAMENT");
+        }
+        TournamentParticipant p = participantOf(id, participantId);
+        User dummy = users.findById(p.getUserId()).filter(User::isDummy)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "NOT_A_DUMMY"));
+        String name = displayName.trim();
+        if (name.equalsIgnoreCase(dummy.getDisplayName())) {
+            dummy.setDisplayName(name);
+            return;
+        }
+        if (users.existsByDisplayNameIgnoreCase(name)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DISPLAY_NAME_TAKEN");
+        }
+        String old = dummy.getDisplayName();
+        dummy.setDisplayName(name);
+        audit.record(actor.id(), AUDIT_TYPE, id, "DUMMY_RENAMED", old + " -> " + name);
     }
 
     @Transactional
