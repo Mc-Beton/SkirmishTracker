@@ -819,6 +819,1097 @@
    "kind": "art",
    "name": "Fencing",
    "text": "Selected level’s effect is applied to this model’s Melee Attack.\n\nI – Masterful Parry: Target’s Melee Attack suffers -3 mod.\n\nII – Harsh Riposte: Target’s Melee Attack suffers -1 STK (cannot be reduced below 1).\n\nIII – Second Wind: User’s Melee Attack gains +1 STK.\n\nIV – Grapple & Thrash: User’s Melee Attack gains Knockdown.\n\nV – Striking the Gaps: User’s Melee Attack gains Ignore Armor."
+  },
+  {
+   "id": "spell:armamancy:ethereal blades",
+   "key": "ethereal blades",
+   "kind": "spell",
+   "name": "Ethereal Blades",
+   "school": "Armamancy",
+   "text": "Spellcraft: Armamancy · Element: Elder · Level I\n\nAn Attack with this Spell receives a different Effect, depending on the number of successful Attack rolls (regardless of the Confrontation rule).\n\nThe higher combo result also includes the Effects of lower results:\n\n• 2 Hits: PW+6\n\n• 3 Hits: Armor-Piercing\n\n• 4 Hits: Stagger\n\n• 5 Hits: If the target becomes Incapacitated, you can automatically render it Dead.\n\nPW INT-3 · Type: Spell, Sorcery, Melee · RCH 0 · STK 5 in Active, 3 in Reactive Role"
+  },
+  {
+   "id": "spell:armamancy:void lance",
+   "key": "void lance",
+   "kind": "spell",
+   "name": "Void Lance",
+   "school": "Armamancy",
+   "text": "Spellcraft: Armamancy · Element: Elder · Level II\n\nArmor-Piercing.\n\nCan target any model within RCH.\n\nOn a Hit, all models in a straight line from the caster to the target get hit by the Attack.\n\nPW INT+2 · Type: Spell, Sorcery, Melee · RCH 6 · STK 1"
+  },
+  {
+   "id": "spell:armamancy:spectral greatsword",
+   "key": "spectral greatsword",
+   "kind": "spell",
+   "name": "Spectral Greatsword",
+   "school": "Armamancy",
+   "text": "Spellcraft: Armamancy · Element: Elder · Level III\n\nArmor-Piercing, Stagger, Sweep I.\n\nPW INT+2 · Type: Spell, Sorcery, Melee · RCH 2 · STK 1"
+  },
+  {
+   "id": "spell:conjuration:summon gargoyle",
+   "key": "summon gargoyle",
+   "kind": "spell",
+   "name": "Summon Gargoyle",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Earth · Level I\n\n[Mana Cost: 1]\n\nSummon Gargoyle to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:conjuration:summon golem",
+   "key": "summon golem",
+   "kind": "spell",
+   "name": "Summon Golem",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Earth · Level II\n\n[Mana Cost: 2]\n\nSummon Golem to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:conjuration:summon earth elemental",
+   "key": "summon earth elemental",
+   "kind": "spell",
+   "name": "Summon Earth Elemental",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Earth · Level III\n\n[Mana Cost: 3]\n\nSummon Earth Elemental to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:conjuration:summon colossus",
+   "key": "summon colossus",
+   "kind": "spell",
+   "name": "Summon Colossus",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Earth · Level IV\n\n[Mana Cost: 4]\n\nSummon Colossus to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:conjuration:summon imp",
+   "key": "summon imp",
+   "kind": "spell",
+   "name": "Summon Imp",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Elder · Level I\n\n[Mana Cost: 1]\n\nSummon Imp to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:conjuration:summon water elemental",
+   "key": "summon water elemental",
+   "kind": "spell",
+   "name": "Summon Water Elemental",
+   "school": "Conjuration",
+   "text": "Spellcraft: Conjuration · Element: Water · Level III\n\n[Mana Cost: 3]\n\nSummon Water Elemental to the field.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH 0 · STK -"
+  },
+  {
+   "id": "spell:cryomancy:cure",
+   "key": "cure",
+   "kind": "spell",
+   "name": "Cure",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level I\n\nRemoves Bleeding, Crippled, Poisoned, and Weakened States from the target.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:cryomancy:ice spikes",
+   "key": "ice spikes",
+   "kind": "spell",
+   "name": "Ice Spikes",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level I\n\nTarget becomes Slowed on Hit, until the caster’s next Strategic Phase.\n\nPW 11 · Type: Spell, Sorcery, Ranged · RCH 16 · STK 3"
+  },
+  {
+   "id": "spell:cryomancy:frost",
+   "key": "frost",
+   "kind": "spell",
+   "name": "Frost",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level II\n\nThe target becomes Immobilized on Hit until the caster’s next Strategic Phase.\n\nPW 11 · Type: Spell, Sorcery, Ranged · RCH Spray S · STK 1"
+  },
+  {
+   "id": "spell:cryomancy:water lash",
+   "key": "water lash",
+   "kind": "spell",
+   "name": "Water Lash",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level II\n\nKnockback (2) (applied to all sizes except Colossal and Epic).\n\n[Mana Cost: 1]\n\nPW 8 · Type: Spell, Sorcery, Ranged/Melee · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:cryomancy:deep freeze",
+   "key": "deep freeze",
+   "kind": "spell",
+   "name": "Deep Freeze",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level III\n\nWhile enchanted, the model suffers -3 ARM mod, and cannot declare Movements or Actions other than Idle and Nothing. Attacks against the model have Advantage.\n\nAt the beginning of the next Strategic Phase (any), the enchanted model may perform a T roll. On a successful roll, the Enchantment is removed.\n\nDuring its Active Role, the enchanted model may declare Assist targeting itself and perform a T roll. On a successful roll, the Enchantment is removed.\n\nPW - · Type: Spell, Enchantment, Ranged/Melee · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:cryomancy:glacier circle",
+   "key": "glacier circle",
+   "kind": "spell",
+   "name": "Glacier Circle",
+   "school": "Cryomancy",
+   "text": "Spellcraft: Cryomancy · Element: Water · Level III\n\nFrostbite, Targetless.\n\nBy spending 1 Mana, the caster may increase the STK of this Spell by 1. Enemy models within the AoE become Slowed on Hit.\n\nAreas within the AoE become Difficult and Dangerous Environments until the caster’s next Strategic Phase.\n\nPW 13 · Type: Spell, Sorcery, Ranged · RCH Casting Aura, Circular L · STK 1"
+  },
+  {
+   "id": "spell:electromancy:electrification",
+   "key": "electrification",
+   "kind": "spell",
+   "name": "Electrification",
+   "school": "Electromancy",
+   "text": "Spellcraft: Electromancy · Element: Air · Level I\n\nIgnore Armor, Ricochet (4), Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged/Melee · RCH 0 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:burning touch",
+   "key": "burning touch",
+   "kind": "spell",
+   "name": "Burning Touch",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Fire · Level I\n\nTarget gains Burn (1), Sweep I.\n\nThis enchanted model may declare Assist and remove the Bleeding State from an allied model in Base Contact.\n\nPW ✯ · Type: Spell, Enchantment, Ranged/Melee · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:melting touch",
+   "key": "melting touch",
+   "kind": "spell",
+   "name": "Melting Touch",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Fire · Level II\n\nTarget gains Burn, Ignore Armor.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:flameskin",
+   "key": "flameskin",
+   "kind": "spell",
+   "name": "Flameskin",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Fire · Level III\n\nA model that attacks the enchanted model and is within 1” suffers a Hit with Power 10 and Burn (1). If this Hit wounds the attacker, this Enchantment is removed.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:cutting chill",
+   "key": "cutting chill",
+   "kind": "spell",
+   "name": "Cutting Chill",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Water · Level I\n\nEnchanted model’s Melee Attacks gain +2 PW. When the enchanted model hits a target with a Melee Attack, the target becomes Immobilized.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:mirror bubble",
+   "key": "mirror bubble",
+   "kind": "spell",
+   "name": "Mirror Bubble",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Water · Level II\n\nWhen the enchanted model suffers a Hit from a Melee Attack, the attacker must perform an AG roll. If it fails, the attacker suffers a STK 1 Hit with PW equal to its own Attack. Afterwards, this Enchantment is removed.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:ice shield",
+   "key": "ice shield",
+   "kind": "spell",
+   "name": "Ice Shield",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Water · Level III\n\nWhen performing a DMG roll against the enchanted model, the attacker must first perform a DMG roll against ARM 5. If successful, the attacker must then make another roll against the enchanted model’s default ARM, but with PW-3.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:arcane shield",
+   "key": "arcane shield",
+   "kind": "spell",
+   "name": "Arcane Shield",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Elder · Level I\n\nEnchanted model gains +4 to its ARM value. This bonus cannot increase a model’s ARM value above 6. In addition, Critical Hits scored against this model do not ignore ARM.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:spectral blade",
+   "key": "spectral blade",
+   "kind": "spell",
+   "name": "Spectral Blade",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Elder · Level II\n\nTarget gains:\n\n• Ignore Armor\n\n• Stagger\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:hasten",
+   "key": "hasten",
+   "kind": "spell",
+   "name": "Hasten",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Elder · Level III\n\nDuring your Strategic Phase, the enchanted model may perform a Normal Movement and then remove the Enchantment. (Note: this does not provoke Reactions.)\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:formless edge",
+   "key": "formless edge",
+   "kind": "spell",
+   "name": "Formless Edge",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Air · Level I\n\nThe enchanted model’s Melee Attacks gains + 2 RCH and Knockback (2).\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:featherlight",
+   "key": "featherlight",
+   "kind": "spell",
+   "name": "Featherlight",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Air · Level II\n\nTarget gains +2 SPD.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:enchanting:protective currents",
+   "key": "protective currents",
+   "kind": "spell",
+   "name": "Protective Currents",
+   "school": "Enchanting",
+   "text": "Spellcraft: Enchanting · Element: Air · Level III\n\nAttacks at the enchanted model suffer -4 attacking mod. If the enchanted model is Hit, this Enchantment is removed, but all enemy models within 3'' of the enchanted model suffer a Hit with Knockback (3), without damage.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH Casting Aura · STK STA"
+  },
+  {
+   "id": "spell:invocations:electrification",
+   "key": "electrification",
+   "kind": "spell",
+   "name": "Electrification",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Air · Level I\n\nRicochet (4), Ignore Armor, Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged/Melee · RCH 0 · STK 2"
+  },
+  {
+   "id": "spell:invocations:lightning bolt",
+   "key": "lightning bolt",
+   "kind": "spell",
+   "name": "Lightning Bolt",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Air · Level II\n\nIgnore Armor, Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 2"
+  },
+  {
+   "id": "spell:invocations:chain lightning",
+   "key": "chain lightning",
+   "kind": "spell",
+   "name": "Chain Lightning",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Air · Level III\n\nRicochet (4), Ignore Armor, Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:invocations:thunderstorm",
+   "key": "thunderstorm",
+   "kind": "spell",
+   "name": "Thunderstorm",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Air · Level IV\n\n[Mana Cost: 2]\n\nCleave, Ignore Armor, Stagger, Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged/Melee · RCH 16, Circular L · STK 2"
+  },
+  {
+   "id": "spell:invocations:blessed rain",
+   "key": "blessed rain",
+   "kind": "spell",
+   "name": "Blessed Rain",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Water · Level I\n\nUntil your next Strategic Phase, the affected area becomes a Shallow Aquatic Environment for enemies and Light Cover for allies.\n\nPW - · Type: Spell, Transmutation, Ranged/Melee · RCH 0, Circular L · STK 1"
+  },
+  {
+   "id": "spell:invocations:protective bubble",
+   "key": "protective bubble",
+   "kind": "spell",
+   "name": "Protective Bubble",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Water · Level II\n\nIf the enchanted model is hit, negate 1 Hit (the player may choose which Hit if there are multiple) and remove this Enchantment from the model. When removed, the 2” area surrounding the model becomes Shallow Aquatic Environment until the end of the Turn.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:invocations:downpour",
+   "key": "downpour",
+   "kind": "spell",
+   "name": "Downpour",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Water · Level III\n\n[Mana Cost: 1]\n\nThe affected area becomes a Shallow Aquatic Environment.\n\nPW - · Type: Spell, Transmutation, Ranged · RCH 16, Circular L · STK 1"
+  },
+  {
+   "id": "spell:invocations:flash flood",
+   "key": "flash flood",
+   "kind": "spell",
+   "name": "Flash Flood",
+   "school": "Invocations",
+   "text": "Spellcraft: Invocations · Element: Water · Level IV\n\nKnockback (1), Knockdown.\n\nPW 10 · Type: Spell, Sorcery, Ranged/Melee · RCH Spray L · STK 3"
+  },
+  {
+   "id": "spell:hieromancy:purgation",
+   "key": "purgation",
+   "kind": "spell",
+   "name": "Purgation",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level I\n\nRemoves the Weakened and Poisoned States from the target.\n\nRemoves any number of Enchantments from the target.\n\nIf the target of this Spell has the Undead, Affinity (Profane), or Elemental Essence (Profane) Trait, it automatically suffers a Wound when hit.\n\nPW - · Type: Spell, Healing, Ranged/Melee · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:hieromancy:curative touch",
+   "key": "curative touch",
+   "kind": "spell",
+   "name": "Curative Touch",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level I\n\nThe target model regains all HP. In addition, the Weakened, Bleeding, Crippled and Poisoned Traits are removed from the model.\n\nPW - · Type: Spell, Healing, Melee · RCH 0 · STK STA"
+  },
+  {
+   "id": "spell:hieromancy:protective barrier",
+   "key": "protective barrier",
+   "kind": "spell",
+   "name": "Protective Barrier",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level II\n\nIf the enchanted model is hit, negate 1 Hit (if there are multiple hits, the player may choose) and remove this Enchantment from the model.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:hieromancy:blinding light",
+   "key": "blinding light",
+   "kind": "spell",
+   "name": "Blinding Light",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level II\n\nTargetless.\n\nModels within the AoE become Blinded (State) on Hit until the end of the turn.\n\nFocus.\n\nPW - · Type: Spell, Sorcery, Ranged · RCH 16, AoE: Circular S · STK STA"
+  },
+  {
+   "id": "spell:hieromancy:warding barrier",
+   "key": "warding barrier",
+   "kind": "spell",
+   "name": "Warding Barrier",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level III\n\nTo cast this Spell the caster needs to perform the Ritual Action.\n\nRanged Attacks with Spell type, targeting models within the Casting Aura, are negated.\n\nModels with Incorporeal Trait within the Casting Aura suffer magical damage of PW equal to the caster’s Morale, and must be moved directly away from the caster to the outside edge of its Casting Aura.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH Casting Aura · STK 1"
+  },
+  {
+   "id": "spell:hieromancy:smite",
+   "key": "smite",
+   "kind": "spell",
+   "name": "Smite",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level III\n\nArmor-Piercing, Burn (1), Targetless.\n\nPW M · Type: Spell, Sorcery, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:hieromancy:curative miracle",
+   "key": "curative miracle",
+   "kind": "spell",
+   "name": "Curative Miracle",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level IV\n\nThe target model regains all HP. In addition, the Weakened, Bleeding, Crippled and Poisoned States are removed from the model.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:hieromancy:anointment",
+   "key": "anointment",
+   "kind": "spell",
+   "name": "Anointment",
+   "school": "Hieromancy",
+   "text": "Spellcraft: Hieromancy · Element: Divine · Level IV\n\nThe enchanted model cannot be targeted by enemy Enchantments.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:incantation/shamanism:primal claw",
+   "key": "primal claw",
+   "kind": "spell",
+   "name": "Primal Claw",
+   "school": "Incantation/shamanism",
+   "text": "Spellcraft: Incantation/shamanism · Element: Any · Level I\n\nPW 13 · Type: Spell, Sorcery, Melee · RCH 1 · STK 3"
+  },
+  {
+   "id": "spell:incantation/shamanism:fire breath",
+   "key": "fire breath",
+   "kind": "spell",
+   "name": "Fire Breath",
+   "school": "Incantation/shamanism",
+   "text": "Spellcraft: Incantation/shamanism · Element: Fire · Level I\n\nBurn (1).\n\nPW 12 · Type: Spell, Sorcery, Ranged · RCH AoE: Spray S · STK 2"
+  },
+  {
+   "id": "spell:incantation/shamanism:fortified recovery",
+   "key": "fortified recovery",
+   "kind": "spell",
+   "name": "Fortified Recovery",
+   "school": "Incantation/shamanism",
+   "text": "Spellcraft: Incantation/shamanism · Element: Earth · Level II\n\nChoose one:\n\n•Remove 1 State from the target, except Crouching, Flying, Shrouded, Incapacitated or Dead.\n\n•Target regains 1 HP.\n\n•Another model may regain 1 AP.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:incantation/shamanism:misfortune",
+   "key": "misfortune",
+   "kind": "spell",
+   "name": "Misfortune",
+   "school": "Incantation/shamanism",
+   "text": "Spellcraft: Incantation/shamanism · Element: Divine · Level II\n\nThe enchanted model must reroll any successful roll once.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:incantation/shamanism:searing blood",
+   "key": "searing blood",
+   "kind": "spell",
+   "name": "Searing Blood",
+   "school": "Incantation/shamanism",
+   "text": "Spellcraft: Incantation/shamanism · Element: Fire · Level III\n\nThe Enchanted model must perform an M roll when activated. On a failure, it loses 1 HP and 1 AP; remove the Enchantment.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:invocation:overgrowth",
+   "key": "overgrowth",
+   "kind": "spell",
+   "name": "Overgrowth",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level I\n\nTarget gains +3 T.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 2"
+  },
+  {
+   "id": "spell:invocation:regrowth",
+   "key": "regrowth",
+   "kind": "spell",
+   "name": "Regrowth",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level I\n\nTarget gains Regeneration I. Whenever a model regains 1 HP with this Spell, the Spell ends.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:invocation:stoneskin",
+   "key": "stoneskin",
+   "kind": "spell",
+   "name": "Stoneskin",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level II\n\nTarget gains +3 ARM.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:invocation:natural fortitude",
+   "key": "natural fortitude",
+   "kind": "spell",
+   "name": "Natural Fortitude",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level II\n\nTarget gains Resistance I (Spell).\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:invocation:greater cure",
+   "key": "greater cure",
+   "kind": "spell",
+   "name": "Greater Cure",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level III\n\nRemoves Bleeding, Blinded, Confused, Crippled, Petrified, Poisoned, Slowed, Weakened, States from allied models within the AoE.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16, Circular L · STK 2"
+  },
+  {
+   "id": "spell:invocation:primordial word",
+   "key": "primordial word",
+   "kind": "spell",
+   "name": "Primordial Word",
+   "school": "Invocation",
+   "text": "Spellcraft: Invocation · Element: Earth · Level III\n\nTargetless. During the Resolution Step (after all Movement), Summoned, Undead, and models with the Profane or Divine Element within the AoE suffer 1 Wound and are moved into Base Contact with the outer edge of the AoE (caster’s choice). When a model with the Profane or Divine Element enters the AoE or spends an AP within it, it suffers 1 Wound during the Resolution Step. Undead I and Summoned models cannot enter the AoE. Only one Primordial Word AoE may be on the field per caster. If the caster moves outside the AoE, this Spell is removed from the field.\n\nPW - · Type: Spell, Transmutation, Melee · RCH 0, Circular L · STK 1"
+  },
+  {
+   "id": "spell:kitsune no mai:burning resolve",
+   "key": "burning resolve",
+   "kind": "spell",
+   "name": "Burning Resolve",
+   "school": "Kitsune No Mai",
+   "text": "Spellcraft: Kitsune No Mai · Element: Fire · Level I\n\nTarget model with 0 AP regains 1 AP.\n\nPW - · Type: Spell, Healing, Ranged · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:kitsune no mai:flare",
+   "key": "flare",
+   "kind": "spell",
+   "name": "Flare",
+   "school": "Kitsune No Mai",
+   "text": "Spellcraft: Kitsune No Mai · Element: Fire · Level I\n\nBurn (2), Sweep II.\n\nPW INT · Type: Spell, Sorcery, Ranged/Melee · RCH 3 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:command the undead",
+   "key": "command the undead",
+   "kind": "spell",
+   "name": "Command the Undead",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level I\n\nContinuous.\n\nThis Spell cannot be negated by Elemental Essence and does not cause Confrontation.\n\nTo take control of a Tier I Undead, perform an INT roll. To take control of a Tier II Undead, spend 1 Mana and perform an INT roll. The caster may spend 1 Mana before rolling to automatically succeed. Tier III or higher Undead cannot be controlled. On success, the target’s Attack Rolls are negated, and a target with Undead I becomes allied to the caster, retaining its remaining AP.\n\nPW - · Type: Spell, Sorcery, Ranged · RCH Casting Aura · STK X"
+  },
+  {
+   "id": "spell:necromancy:spectral sight",
+   "key": "spectral sight",
+   "kind": "spell",
+   "name": "Spectral Sight",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level I\n\nThe enchanted model gains Advantage (Undead).\n\nPW - · Type: Spell, Enchantment, Ranged/Melee · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:curse of decay",
+   "key": "curse of decay",
+   "kind": "spell",
+   "name": "Curse of Decay",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level I\n\nContinuous.\n\nThe target becomes Poisoned. If the Poisoned is removed, they become Poisoned again at the start of any Tactical Phase.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:necrotic wound",
+   "key": "necrotic wound",
+   "kind": "spell",
+   "name": "Necrotic Wound",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level II\n\nTarget gains Cleave and Poison II.\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:soul leech",
+   "key": "soul leech",
+   "kind": "spell",
+   "name": "Soul Leech",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level II\n\nThe caster gains 1 Mana Counter whenever the enchanted model successfully deals a Wound.\n\nPW ✯ · Type: Spell, Enchantment, Ranged/Melee · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:a second chance",
+   "key": "a second chance",
+   "kind": "spell",
+   "name": "A Second Chance",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level III\n\nThe target model regains 1 HP. If the target model was Incapacitated, it also regains 1 AP.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK 2"
+  },
+  {
+   "id": "spell:necromancy:life leech",
+   "key": "life leech",
+   "kind": "spell",
+   "name": "Life Leech",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level III\n\nThe enchanted model gains 1 HP for each Wound dealt to an enemy model without the Undead or Construct Trait (up to double its default HP).\n\nPW ✯ · Type: Spell, Enchantment, Ranged/Melee · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:corroding embrace",
+   "key": "corroding embrace",
+   "kind": "spell",
+   "name": "Corroding Embrace",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level IV\n\nArmor-Piercing, Poison II, Sweep II.\n\nPW 14 · Type: Spell, Sorcery, Ranged/Melee · RCH 3 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:leeching bolt",
+   "key": "leeching bolt",
+   "kind": "spell",
+   "name": "Leeching Bolt",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level IV\n\nThe caster regains 1 HP for each Wound dealt to an enemy model without the Undead or Construct Trait.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:necromancy:raise the undead",
+   "key": "raise the undead",
+   "kind": "spell",
+   "name": "Raise the Undead",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level V\n\n[Mana Cost: 2]\n\nSelect a Dead model within Awareness. Summon up to 2 Tier I Undead or 1 Tier II Undead in Base Contact with the Dead model, then remove the Dead model.\n\nPW - · Type: Spell, Conjuration, Ranged · RCH Casting Aura · STK -"
+  },
+  {
+   "id": "spell:necromancy:reanimation",
+   "key": "reanimation",
+   "kind": "spell",
+   "name": "Reanimation",
+   "school": "Necromancy",
+   "text": "Spellcraft: Necromancy · Element: Profane · Level V\n\n[Mana Cost: 1]\n\nEach Undead model within RCH regains full HP and may cancel Dead State.\n\nPW - · Type: Spell, Healing, Ranged · RCH Casting Aura · STK 1"
+  },
+  {
+   "id": "spell:purification rites:purification",
+   "key": "purification",
+   "kind": "spell",
+   "name": "Purification",
+   "school": "Purification Rites",
+   "text": "Spellcraft: Purification Rites · Element: Fire · Level I\n\nRemoves any number of Enchantments from the target.\n\nRemoves Weakened, Poisoned, Petrified, Confused, Blinded States.\n\nThe target of this Spell cannot be targeted by enemy Enchantments until the End Phase.\n\nIf the target has the Undead Trait, it automatically suffers a Wound when hit by this Spell.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:sorcery:ignite",
+   "key": "ignite",
+   "kind": "spell",
+   "name": "Ignite",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Fire · Level I\n\nBurn (1).\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:sorcery:flare",
+   "key": "flare",
+   "kind": "spell",
+   "name": "Flare",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Fire · Level II\n\nBurn (2), Sweep II.\n\nPW INT · Type: Spell, Sorcery, Ranged/Melee · RCH 3 · STK 1"
+  },
+  {
+   "id": "spell:sorcery:fireball",
+   "key": "fireball",
+   "kind": "spell",
+   "name": "Fireball",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Fire · Level III\n\nBurn (1),Targetless.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:sorcery:water lash",
+   "key": "water lash",
+   "kind": "spell",
+   "name": "Water Lash",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Water · Level I\n\nKnockback (2) (applied to all sizes except Colossal and Epic).\n\nPW 8 · Type: Spell, Sorcery, Ranged/Melee · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:sorcery:piercing stream",
+   "key": "piercing stream",
+   "kind": "spell",
+   "name": "Piercing Stream",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Water · Level II\n\nArmor-Piercing.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 2"
+  },
+  {
+   "id": "spell:sorcery:drown",
+   "key": "drown",
+   "kind": "spell",
+   "name": "Drown",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Water · Level III\n\nEnemy models within the AOE become Weakened on Hit until the end of the turn.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16, Circular L · STK 1"
+  },
+  {
+   "id": "spell:sorcery:arcane bolt",
+   "key": "arcane bolt",
+   "kind": "spell",
+   "name": "Arcane Bolt",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Elder · Level I\n\nOn critical: Knockdown.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:sorcery:telekinetic circular",
+   "key": "telekinetic circular",
+   "kind": "spell",
+   "name": "Telekinetic Circular",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Elder · Level II\n\nKnockback (3). Knockdown.\n\nPW INT-3 · Type: Spell, Sorcery, Ranged · RCH AoE: Spray L · STK 1"
+  },
+  {
+   "id": "spell:sorcery:soul crush",
+   "key": "soul crush",
+   "kind": "spell",
+   "name": "Soul Crush",
+   "school": "Sorcery",
+   "text": "Spellcraft: Sorcery · Element: Elder · Level III\n\nIgnore Armor, Stun.\n\nIf wounded, the target becomes Panicked (State) until caster’s next End phase.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:succubi magic:fiery fervor",
+   "key": "fiery fervor",
+   "kind": "spell",
+   "name": "Fiery Fervor",
+   "school": "Succubi Magic",
+   "text": "Spellcraft: Succubi Magic · Element: Fire · Level I\n\nRemove Weakened, Bleeding, Poisoned, Confused, Crippled, Blinded, Immobilized, Panicked, Petrified, Fatigued (States) from the enchanted model.\n\nThe model gains +2 OFF, DEF.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:succubi magic:unrelenting zeal",
+   "key": "unrelenting zeal",
+   "kind": "spell",
+   "name": "Unrelenting Zeal",
+   "school": "Succubi Magic",
+   "text": "Spellcraft: Succubi Magic · Element: Fire · Level I\n\nWhen the enchanted model would suffer a Wound, it may perform a M roll. If successful, that Wound is negated and this Spell ends.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 16 · STK 2"
+  },
+  {
+   "id": "spell:succubi magic:draining impulse",
+   "key": "draining impulse",
+   "kind": "spell",
+   "name": "Draining Impulse",
+   "school": "Succubi Magic",
+   "text": "Spellcraft: Succubi Magic · Element: Profane · Level I\n\n[Mana Cost: 2]\n\nThe enchanted model receives additional 2 AP in the Active and Reactive Role. After this Enchantment is removed, the model becomes Fatigued (State).\n\nPW - · Type: Spell, Enchantment, Ranged · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:succubi magic:agony",
+   "key": "agony",
+   "kind": "spell",
+   "name": "Agony",
+   "school": "Succubi Magic",
+   "text": "Spellcraft: Succubi Magic · Element: Profane · Level I\n\nThe enchanted model must perform an Intellect roll at the beginning of each Activation or Reaction. On a failed roll, it loses 1 HP and its Activation or Reaction ends. If a friendly model comes in Base Contact with the Enchanted model, this Enchantment ends.\n\nPW - · Type: Spell, Enchantment, Ranged · RCH Casting Aura · STK 1"
+  },
+  {
+   "id": "spell:wizardry:mana burst",
+   "key": "mana burst",
+   "kind": "spell",
+   "name": "Mana Burst",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level I\n\nStagger.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:wizardry:dispel magic",
+   "key": "dispel magic",
+   "kind": "spell",
+   "name": "Dispel Magic",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level I\n\nTargetless.\n\nChoose one:\n\n• Remove target Sorcery, Enchantment, Transmutation Spell from the field.\n\n• Remove target summoned creature from the field.\n\n• Cancel Shrouded State.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:wizardry:confuse target",
+   "key": "confuse target",
+   "kind": "spell",
+   "name": "Confuse Target",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level II\n\nMindgame, Ricochet I.\n\nThe target model becomes Confused (State) until the caster's next Strategic Phase.\n\nWhen casting this Spell, the caster may spend 1 Mana to gain +2 STK.\n\nPW - · Type: Spell, Sorcery, Ranged · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:wizardry:ward",
+   "key": "ward",
+   "kind": "spell",
+   "name": "Ward",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level II\n\nNon-Critical DMG and related effects of any incoming Attack targeting the target of this Spell are ignored. When the caster is Engaged, this Spell can target only the caster.\n\nPW - · Type: Spell, Sorcery, Ranged/Melee · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:wizardry:redirect damage",
+   "key": "redirect damage",
+   "kind": "spell",
+   "name": "Redirect Damage",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level III\n\nOn Hit, the target’s successful non- Critical Hits are negated. In addition, the target model receives a number of non-Critical Hits equal to the number of successful Attack Rolls (apart from Critical Hits) it made during its Attack, using the same Item, Spell and Abilities it used during its Attack.\n\nPW - · Type: Spell, Sorcery, Ranged/Melee · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:wizardry:hastened recovery",
+   "key": "hastened recovery",
+   "kind": "spell",
+   "name": "Hastened Recovery",
+   "school": "Wizardry",
+   "text": "Spellcraft: Wizardry · Element: Elder · Level III\n\nThis Spell is not affected by “Ranged (Friendly Fire)”.\n\nYou may do one of the following:\n\n• Remove Crippled (State), Bleeding (State), Weakened (State), Poisoned (State).\n\n• The target regains 1 HP.\n\nPW - · Type: Spell, Healing, Ranged · RCH 16 · STK STA"
+  },
+  {
+   "id": "spell:other spells:rooting embrace",
+   "key": "rooting embrace",
+   "kind": "spell",
+   "name": "Rooting Embrace",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Earth\n\nFocus.\n\nAffects all enemy models within the Casting Aura. On Hit, the model becomes Immobilized (State).\n\nPW - · Type: Spell, Sorcery, Ranged · RCH Casting Aura · STK 1"
+  },
+  {
+   "id": "spell:other spells:claws of earth",
+   "key": "claws of earth",
+   "kind": "spell",
+   "name": "Claws of Earth",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Earth\n\n[Mana Cost: 1]\n\nTargetless.\n\nEach model within the AOE suffers 3 Hits.\n\nPW 14 · Type: Spell, Sorcery, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:other spells:inferno",
+   "key": "inferno",
+   "kind": "spell",
+   "name": "Inferno",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Fire\n\n[Mana Cost: 1]\n\nBurn (3), Targetless.\n\nPW INT · Type: Spell, Enchantment, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:other spells:thunderstorm",
+   "key": "thunderstorm",
+   "kind": "spell",
+   "name": "Thunderstorm",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Air\n\n[Mana Cost: 1]\n\nFocus.\n\nIgnore Armor, Stun.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:other spells:glacier circle",
+   "key": "glacier circle",
+   "kind": "spell",
+   "name": "Glacier Circle",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Water\n\n[Mana Cost: 1]\n\nFrostbite, Targetless.\n\nEnemy models within the AoE become Immobilized (State) on Hit.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:other spells:wellspring",
+   "key": "wellspring",
+   "kind": "spell",
+   "name": "Wellspring",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Water\n\nTargetless.\n\nThe casting can automatically succeed if the caster voluntarily suffers 1 Wound. The AoE area becomes a Shallow Aquatic Environment. When casting a Water Conjuration Spell, a creature can be summoned in this area.\n\nType: Spell, Ranged, Transmutation · RCH 16 · STK 1"
+  },
+  {
+   "id": "spell:other spells:life leech",
+   "key": "life leech",
+   "kind": "spell",
+   "name": "Life Leech",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Profane\n\nThe enchanted model regains 1 HP for every Wound it deals to an enemy model without the Undead or Construct Trait (to the max of double its default HP).\n\nPW ✯ · Type: Spell, Enchantment, Ranged · RCH 10 · STK 1"
+  },
+  {
+   "id": "spell:other spells:corroding embrace",
+   "key": "corroding embrace",
+   "kind": "spell",
+   "name": "Corroding Embrace",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Profane\n\nArmor-Piercing, Poison II.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH 16, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "spell:other spells:mass mindbreak",
+   "key": "mass mindbreak",
+   "kind": "spell",
+   "name": "Mass Mindbreak",
+   "school": "Other Spells",
+   "text": "Spellcraft: Other Spells · Element: Elder\n\nMindgame, Stagger.\n\nAffects only selected enemy models within the AoE.\n\nIf wounded, the target also becomes Panicked (State) until caster’s next Strategic Phase.\n\nPW INT · Type: Spell, Sorcery, Ranged · RCH Casting Aura, AoE: Circular L · STK 1"
+  },
+  {
+   "id": "upgrade:sog-yari-tsukai",
+   "key": "sog-yari-tsukai",
+   "kind": "upgrade",
+   "name": "sog-yari-tsukai",
+   "text": "Item · 2 PTS · Limit: none\n\nOnly a Warrior may receive this Upgrade. Replace the Primary Weapon. If the Primary Weapon is Spear, this Upgrade costs only 1 PTS.\n\nLance – Melee, Weapon. QTY 1, WGT 2. Effect: Throwing, Two-Handed. PW T+2, RCH 2, STK STA."
+  },
+  {
+   "id": "upgrade:sog-nagamaki-tsukai",
+   "key": "sog-nagamaki-tsukai",
+   "kind": "upgrade",
+   "name": "sog-nagamaki-tsukai",
+   "text": "Item · 2 PTS · Limit: none\n\nOnly a Warrior may receive this Upgrade. Replace the Primary Weapon in this model’s Inventory with the Longhilted Sword.\n\nLonghilted Sword – Melee, Weapon. QTY 1, WGT 2. Effect: Bleed, Sweep I, Two-Handed. PW T+2, RCH 1, STK STA."
+  },
+  {
+   "id": "upgrade:sog-daikyuu-tsukai",
+   "key": "sog-daikyuu-tsukai",
+   "kind": "upgrade",
+   "name": "sog-daikyuu-tsukai",
+   "text": "Item · 3 PTS · Limit: none\n\nOnly a Warrior may receive this Upgrade. Replace the Primary Weapon. If the model’s Primary Weapon is Short Bow, this Upgrade costs only 2 PTS.\n\nWar Bow – Ranged, Weapon. QTY 1, WGT 2. Effect: Stun, Two-Handed. PW T+4, RCH 0-24: 0 / 25-48: -6, STK STA -1."
+  },
+  {
+   "id": "upgrade:sog-kanabou-tsukai",
+   "key": "sog-kanabou-tsukai",
+   "kind": "upgrade",
+   "name": "sog-kanabou-tsukai",
+   "text": "Item · 3 PTS · Limit: none\n\nOnly a Warrior may receive this Upgrade. Replace the Primary Weapon in this model’s Inventory.\n\nHeavy Bludgeon – Melee, Weapon. QTY 1, WGT 3. Effect: Armor-Piercing, Stagger, Stun, Two-Handed. PW T+4, RCH 1, STK STA -1."
+  },
+  {
+   "id": "upgrade:sog-bujutsu-expertise",
+   "key": "sog-bujutsu-expertise",
+   "kind": "upgrade",
+   "name": "sog-bujutsu-expertise",
+   "text": "Combat Art, Class · 3 PTS · Limit: 2\n\nThis model gains Armsmaster Class and Fencing I Combat Art. If this model already has Fencing, it gains access to the next level of this Combat Art.\n\nFencing: I – Masterful Parry: Target’s Melee Attack suffers -3 Modifier."
+  },
+  {
+   "id": "upgrade:sog-kyujutsu-expertise",
+   "key": "sog-kyujutsu-expertise",
+   "kind": "upgrade",
+   "name": "sog-kyujutsu-expertise",
+   "text": "Combat Art, Class · 3 PTS · Limit: 2\n\nThis model gains Marksman Class and Archery I Combat Art. If this model already has Archery, it gains access to the next level of this Combat Art.\n\nArchery: I – Overdraw: The first Reach interval of the used Ranged Weapon is increased by 6’’."
+  },
+  {
+   "id": "upgrade:sog-lucky-charm",
+   "key": "sog-lucky-charm",
+   "kind": "upgrade",
+   "name": "sog-lucky-charm",
+   "text": "Perk · 3 PTS · Limit: 1\n\nDuring its Strategic Phase, this model generates 1 Luck counter (up to a maximum of 3). The model may expend a Luck counter to reroll one die in an Activation Sequence or force an enemy model attacking it to reroll one Damage roll."
+  },
+  {
+   "id": "upgrade:sog-traveling-duelist",
+   "key": "sog-traveling-duelist",
+   "kind": "upgrade",
+   "name": "sog-traveling-duelist",
+   "text": "Trait · 3 PTS · Limit: 2\n\nOnly a model of the Warrior Class may receive this Upgrade. The model gains the Duelist Trait.\n\nDuelist: When this model combats an enemy model, that model cannot use Combat Arts of Level III or below."
+  },
+  {
+   "id": "upgrade:sog-seasoned-combatant",
+   "key": "sog-seasoned-combatant",
+   "kind": "upgrade",
+   "name": "sog-seasoned-combatant",
+   "text": "Trait · 2 PTS · Limit: none\n\nThis model gains the Fearless Trait.\n\nFearless: This model cannot become Panicked (State)."
+  },
+  {
+   "id": "upgrade:hel-seasoned-combatant",
+   "key": "hel-seasoned-combatant",
+   "kind": "upgrade",
+   "name": "hel-seasoned-combatant",
+   "text": "Trait · 2 PTS · Limit: none\n\nThis model gains the Fearless Trait.\n\nFearless: This model cannot become Panicked (State)."
+  },
+  {
+   "id": "upgrade:the-poisoned-weapons",
+   "key": "the-poisoned-weapons",
+   "kind": "upgrade",
+   "name": "the-poisoned-weapons",
+   "text": "Trait · 2 PTS · Limit: none\n\nThis model gains the Poison I Trait. If this model already has Poison I, it gains access to the next Level of this Trait.\n\nPoison I: If a model suffers a Wound with this Trait, it becomes Weakened until its next Strategic Phase.\n\nPoison II: If a model suffers a Wound by this Trait, it becomes Weakened and Poisoned (States)."
+  },
+  {
+   "id": "upgrade:the-muffled-movement",
+   "key": "the-muffled-movement",
+   "kind": "upgrade",
+   "name": "the-muffled-movement",
+   "text": "Skill · 2 PTS · Limit: none\n\nThis model gains the Stealth I Skill.\n\nStealth I: If this model activates or enters an enemy’s Awareness, that enemy cannot declare a Reaction unless it has LoS to this model."
+  },
+  {
+   "id": "upgrade:the-climbing-expertise",
+   "key": "the-climbing-expertise",
+   "kind": "upgrade",
+   "name": "the-climbing-expertise",
+   "text": "Skill · 2 PTS · Limit: none\n\nThis model receives the Climbing Skill.\n\nClimbing: This model may perform the Climb Special Movement as a Normal Movement, ignoring movement penalties."
+  },
+  {
+   "id": "upgrade:the-fangs-of-tiamat",
+   "key": "the-fangs-of-tiamat",
+   "kind": "upgrade",
+   "name": "the-fangs-of-tiamat",
+   "text": "Item · 2 PTS · Limit: none\n\nWar Darts – Consumable. QTY 1, WGT 1. Effect: Bleeding. Targetless. User gains +3 ACC. PW 8, RCH T, AOE: Circular L, STK 1."
+  },
+  {
+   "id": "upgrade:the-concealed-approach",
+   "key": "the-concealed-approach",
+   "kind": "upgrade",
+   "name": "the-concealed-approach",
+   "text": "Perk · 3 PTS · Limit: none\n\nThis model may begin the game Shrouded."
+  },
+  {
+   "id": "upgrade:the-devotion-tiamat",
+   "key": "the-devotion-tiamat",
+   "kind": "upgrade",
+   "name": "the-devotion-tiamat",
+   "text": "Perk · 1 PTS · Limit: none\n\nThis Upgrade cannot be assigned to a model with the Demon Trait. This model gains +1 T. If this model is a Warrior or a Rogue, it also gains +1 OFF."
+  },
+  {
+   "id": "upgrade:the-devotion-anras",
+   "key": "the-devotion-anras",
+   "kind": "upgrade",
+   "name": "the-devotion-anras",
+   "text": "Perk · 1 PTS · Limit: none\n\nThis Upgrade cannot be assigned to a model with the Demon Trait. The model receives +1 DEF. If the model has the Duelist Trait, it instead has +2 DEF."
+  },
+  {
+   "id": "upgrade:the-devotion-paimon",
+   "key": "the-devotion-paimon",
+   "kind": "upgrade",
+   "name": "the-devotion-paimon",
+   "text": "Perk · 2 PTS · Limit: none\n\nThis Upgrade cannot be assigned to a model with the Demon Trait. The model gains +1 INT. When purchased, it reduces the cost of all other Upgrades by 1 (to a minimum of 1)."
+  },
+  {
+   "id": "upgrade:san-arcane-tome",
+   "key": "san-arcane-tome",
+   "kind": "upgrade",
+   "name": "san-arcane-tome",
+   "text": "Perk · 4 PTS · Limit: none\n\nThis model gains access to the next level of one of its selected Spellcrafts."
+  },
+  {
+   "id": "upgrade:san-personal-guard",
+   "key": "san-personal-guard",
+   "kind": "upgrade",
+   "name": "san-personal-guard",
+   "text": "Class · 3 PTS · Limit: none\n\nDuring Deployment, you may remove this Upgrade from this model and assign it to a summoned creature. That creature gains the Sentinel Class but may not fully leave this model’s Awareness. If that summoned creature would be removed from the field, you may return this Upgrade to this model and re-assign it to another summoned creature."
+  },
+  {
+   "id": "upgrade:san-casting-amplifier",
+   "key": "san-casting-amplifier",
+   "kind": "upgrade",
+   "name": "san-casting-amplifier",
+   "text": "Item · 2 PTS · Limit: none\n\nCasting Amplifier – Accessory. QTY 1, WGT 0. Effect: Wearer has +4 RCH when casting Spells."
+  },
+  {
+   "id": "upgrade:san-elemental-lineage",
+   "key": "san-elemental-lineage",
+   "kind": "upgrade",
+   "name": "san-elemental-lineage",
+   "text": "Perk · 4 PTS · Limit: 2\n\nThis model gains 1 of the following Traits: Affinity (Fire), Affinity (Water), Affinity (Earth), Affinity (Air)."
+  },
+  {
+   "id": "upgrade:san-flying-carpet",
+   "key": "san-flying-carpet",
+   "kind": "upgrade",
+   "name": "san-flying-carpet",
+   "text": "Item · 4 PTS · Limit: 1\n\nThis upgrade may be equipped only by models of Size M or smaller.\n\nFlying Carpet – Accessory. QTY 1, WGT 0. Effect: Wearer may use Flight Skill."
+  },
+  {
+   "id": "upgrade:san-conjured-retinue",
+   "key": "san-conjured-retinue",
+   "kind": "upgrade",
+   "name": "san-conjured-retinue",
+   "text": "Class · 3 PTS · Limit: 1\n\nTier I and Tier II creatures summoned by this model receive the Soldier Class."
+  },
+  {
+   "id": "upgrade:san-mana-catalyst",
+   "key": "san-mana-catalyst",
+   "kind": "upgrade",
+   "name": "san-mana-catalyst",
+   "text": "Perk · 1 PTS · Limit: none\n\nYou may change one of this model’s default Affinity Traits to one of the following: Fire, Water, Earth, or Air."
+  },
+  {
+   "id": "upgrade:hel-tactical-expertise",
+   "key": "hel-tactical-expertise",
+   "kind": "upgrade",
+   "name": "hel-tactical-expertise",
+   "text": "Trait · 3 PTS · Limit: 1\n\nThis model receives the Tactician Trait.\n\nTactician: The Deployment Zone of the party in which this model is present is extended for 5’’(towards the middle of the field)."
+  },
+  {
+   "id": "upgrade:hel-companion-of-hairon",
+   "key": "hel-companion-of-hairon",
+   "kind": "upgrade",
+   "name": "hel-companion-of-hairon",
+   "text": "Perk · 2 PTS · Limit: 2\n\nOnly a model of the Soldier Class may receive this Upgrade. When using the Soldier Class ability, this model also counts itself when receiving the +1 OFF, DEF, ACC, INT, and M bonus."
+  },
+  {
+   "id": "upgrade:hel-adept-shaper",
+   "key": "hel-adept-shaper",
+   "kind": "upgrade",
+   "name": "hel-adept-shaper",
+   "text": "Perk · 3 PTS · Limit: 2\n\nThis model gains access to the next level of one of its selected Spellcrafts."
+  },
+  {
+   "id": "upgrade:hel-reduce-weight-item",
+   "key": "hel-reduce-weight-item",
+   "kind": "upgrade",
+   "name": "hel-reduce-weight-item",
+   "text": "Perk · 3 PTS · Limit: none\n\nChoose one:\n\n• Inscribed Item: Select a Weapon or Shield in this model’s Inventory; reduce its WGT by 1 and increase its STK by 1.\n\n• Inscribed Armor: This model gains +1 AG and +1 SPD."
+  },
+  {
+   "id": "upgrade:hel-reduce-weight-armor",
+   "key": "hel-reduce-weight-armor",
+   "kind": "upgrade",
+   "name": "hel-reduce-weight-armor",
+   "text": "Perk · 3 PTS · Limit: none\n\nChoose one:\n\n• Inscribed Item: Select a Weapon or Shield in this model’s Inventory; reduce its WGT by 1 and increase its STK by 1.\n\n• Inscribed Armor: This model gains +1 AG and +1 SPD."
+  },
+  {
+   "id": "upgrade:hel-hyperias-providence",
+   "key": "hel-hyperias-providence",
+   "kind": "upgrade",
+   "name": "hel-hyperias-providence",
+   "text": "Perk · 3 PTS · Limit: none\n\nIf this model is targeted by a Melee Attack, the attacker must make an AG roll. On a fail, the attacker suffers –1 STK (to a minimum of 1). If this model has a Shield equipped, it additionally imposes a –3 Attack modifier to Ranged Attacks to its front."
+  },
+  {
+   "id": "upgrade:hel-double-time",
+   "key": "hel-double-time",
+   "kind": "upgrade",
+   "name": "hel-double-time",
+   "text": "Perk · 3 PTS · Limit: 1\n\nExpend this Upgrade from this model during the Initiative Check; if you do, add +6 to your Initiative Check result."
+  },
+  {
+   "id": "upgrade:hel-surge-order",
+   "key": "hel-surge-order",
+   "kind": "upgrade",
+   "name": "hel-surge-order",
+   "text": "Perk · 3 PTS · Limit: 1\n\nExpend this Upgrade during the Strategic Phase. If you do, up to 3 party members with Affiliation: Helian League may each Walk, Climb, or Jump. These movements do not provoke Reactions."
+  },
+  {
+   "id": "upgrade:hel-gift-of-longevity",
+   "key": "hel-gift-of-longevity",
+   "kind": "upgrade",
+   "name": "hel-gift-of-longevity",
+   "text": "Perk · 1 PTS · Limit: 2\n\nThis model receives +1 INT."
+  },
+  {
+   "id": "upgrade:neu-pouch",
+   "key": "neu-pouch",
+   "kind": "upgrade",
+   "name": "neu-pouch",
+   "text": "Perk · 1 PTS · Limit: none\n\nThis model’s Inventory is increased by 2. The model may receive another Upgrade."
+  },
+  {
+   "id": "upgrade:neu-first-aid",
+   "key": "neu-first-aid",
+   "kind": "upgrade",
+   "name": "neu-first-aid",
+   "text": "Perk · 2 PTS · Limit: 2\n\nWhen a model (including this model) would perform a Recovery Check while within Awareness of this model, you may discard this Upgrade; if you do, that model automatically succeeds the T roll. Alternatively, you may discard this Upgrade during the Strategic Phase to remove all States except Engaged, Crouched, Flying, Shrouded, Incapacitated or Dead from an Alive model within Awareness."
+  },
+  {
+   "id": "upgrade:neu-camaraderie",
+   "key": "neu-camaraderie",
+   "kind": "upgrade",
+   "name": "neu-camaraderie",
+   "text": "Perk · 5 PTS · Limit: 3\n\nA neutral or semi-neutral model with this Upgrade may benefit from Authority Stratagems of its Party Leader."
+  },
+  {
+   "id": "upgrade:neu-additional-protection",
+   "key": "neu-additional-protection",
+   "kind": "upgrade",
+   "name": "neu-additional-protection",
+   "text": "Perk · 2 PTS · Limit: none\n\nThis model gains +2 ARM and –2 AG."
+  },
+  {
+   "id": "upgrade:neu-imported-casting-amplifier",
+   "key": "neu-imported-casting-amplifier",
+   "kind": "upgrade",
+   "name": "neu-imported-casting-amplifier",
+   "text": "Item · 4 PTS · Limit: 1\n\nCasting Amplifier – Accessory. QTY 1, WGT 0. Effect: Wearer has +4 RCH when casting Spells."
+  },
+  {
+   "id": "upgrade:neu-imported-crossbow",
+   "key": "neu-imported-crossbow",
+   "kind": "upgrade",
+   "name": "neu-imported-crossbow",
+   "text": "Item · 5 PTS · Limit: 1\n\nCrossbow – Ranged, Weapon. QTY 1, WGT 2. Effect: Two-Handed. PW 13, RCH 0-24: +3 / 25-48: -3, STK 1."
+  },
+  {
+   "id": "upgrade:neu-utility-tool",
+   "key": "neu-utility-tool",
+   "kind": "upgrade",
+   "name": "neu-utility-tool",
+   "text": "Item · 1 PTS · Limit: none\n\nDagger – Melee, Weapon. QTY 1, WGT 0. Effect: Throwing. +1 STK when used against a model in Crouched State. PW T-3, RCH 0, STK STA."
+  },
+  {
+   "id": "upgrade:neu-smokescreen",
+   "key": "neu-smokescreen",
+   "kind": "upgrade",
+   "name": "neu-smokescreen",
+   "text": "Item · 2 PTS · Limit: 2\n\nHaze Bomb – Ranged, Consumable. QTY 1, WGT 0. Effect: Targetless. When using this Item, the model may reroll up to 1 failed roll. AOE becomes Hazy Environment until users' next Strategic Phase. PW 0, RCH T, AOE: Circular L, STK 1."
+  },
+  {
+   "id": "upgrade:neu-king-of-the-battlefield",
+   "key": "neu-king-of-the-battlefield",
+   "kind": "upgrade",
+   "name": "neu-king-of-the-battlefield",
+   "text": "Item · 2 PTS · Limit: none\n\nSpear – Melee, Weapon. QTY 1, WGT 2. Effect: Throwing. PW T, RCH 2, STK STA."
+  },
+  {
+   "id": "upgrade:neu-expedition-leader",
+   "key": "neu-expedition-leader",
+   "kind": "upgrade",
+   "name": "neu-expedition-leader",
+   "text": "Stratagem · 5 PTS · Limit: none\n\nThis model has the following Stratagems:\n\n• Advance! (Authority) All models gain +1 SPD.\n\n• Back to Back (Authority) All models gain Vigilance."
+  },
+  {
+   "id": "upgrade:neu-raid-leader",
+   "key": "neu-raid-leader",
+   "kind": "upgrade",
+   "name": "neu-raid-leader",
+   "text": "Stratagem · 4 PTS · Limit: none\n\nThis model has the following Stratagems:\n\n• Formation Spearhead (Authority) Target model gains Dash.\n\n• Rallying Command (Authority) All models gain Fearless."
   }
  ]
 }

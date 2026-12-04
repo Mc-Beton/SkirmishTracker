@@ -32,6 +32,16 @@ export function RuleChip({ term, kinds, onOpen }: { term: string; kinds?: RuleKi
   );
 }
 
+/** The name of a Spell or an Upgrade on a card: opens its full text when the table has it. */
+export function RuleName({ name, rule, onOpen }: { name: string; rule: Rule | undefined; onOpen: (id: string) => void }) {
+  if (!rule) return <>{name}</>;
+  return (
+    <button type="button" className="rounded-sm text-left font-[inherit] underline decoration-dotted underline-offset-2 hover:text-primary hover:decoration-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => onOpen(rule.id)}>
+      {name}
+    </button>
+  );
+}
+
 export function RulesDialog({ stack, t, onOpen, onBack, onClose }: { stack: string[]; t: T; onOpen: (id: string) => void; onBack: () => void; onClose: () => void }) {
   const rule: Rule | undefined = stack.length ? ruleById(stack[stack.length - 1]!) : undefined;
   useEffect(() => {
@@ -59,7 +69,7 @@ export function RulesDialog({ stack, t, onOpen, onBack, onClose }: { stack: stri
         <div className="grid content-start gap-2 overflow-y-auto pr-1 text-sm leading-relaxed">
           {rule.text.split("\n\n").map((para, i) => <p key={i}><RuleText text={para} self={rule.id} onOpen={onOpen} /></p>)}
         </div>
-        <p className="text-[11px] text-muted-foreground">{rule.summary ? t("rulesSummaryNote") : t("rulesSourceNote")}</p>
+        <p className="text-[11px] text-muted-foreground">{rule.summary ? t("rulesSummaryNote") : rule.kind === "upgrade" ? t("rulesSourceUpgrades") : rule.kind === "spell" || rule.kind === "spellcraft" ? t("rulesSourceSpellbook") : t("rulesSourceNote")}</p>
       </div>
     </div>
   );

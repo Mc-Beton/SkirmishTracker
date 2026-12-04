@@ -20,7 +20,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { boonText, concealed, mayControl } from "@/lib/table/game-logic";
 import { ActionPanel, ReactionPanel, type PanelCtx } from "./action-panels";
 import { SIDE_TEXT } from "./colors";
-import { RuleChip, RulesDialog, RuleText } from "./rules-dialog";
+import { RuleChip, RuleName, RulesDialog, RuleText } from "./rules-dialog";
+import { spellRule, upgradeRule } from "@/lib/table/glossary";
 
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const mini = "h-6 px-2 text-xs";
@@ -70,7 +71,7 @@ function WeaponRow({ c, m, weapon, fillPower, onRule }: { c: PanelCtx; m: Model;
 }
 
 /** Mana and the Spells the figure knows: the ones the table can cast, and the rest as a reminder. */
-function SpellBox({ c, m }: { c: PanelCtx; m: Model }) {
+function SpellBox({ c, m, onRule }: { c: PanelCtx; m: Model; onRule: (id: string) => void }) {
   const st = c.st;
   const p = profileOf(m);
   const known = spellsOf(p);
@@ -101,7 +102,7 @@ function SpellBox({ c, m }: { c: PanelCtx; m: Model }) {
               : sp.kind === "Conjuration" && (SUMMONS[sp.name] || sp.name === "Raise the Undead") ? " · Ritual" : ` · ${c.t("byHand")}`;
             return (
               <li key={sp.name} className={`rounded-md border bg-background p-2 text-xs ${live ? "" : "text-muted-foreground"}`}>
-                <strong>{live ? "✦ " : ""}{sp.name}</strong>
+                <strong>{live ? "✦ " : ""}<RuleName name={sp.name} rule={spellRule(sp.school, sp.name)} onOpen={onRule} /></strong>
                 <span className="text-muted-foreground"> {sp.element} {roman(sp.level)} · {sp.kind}{sp.mana ? ` · ${sp.mana} Mana` : ""}{how}</span>
                 <div>{sp.text}</div>
               </li>
@@ -331,7 +332,7 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
         </p>
       ))}
       {p.weapons.length > 0 && <ul className="grid gap-1">{p.weapons.map((wp, i) => <WeaponRow key={i} c={c} m={m} weapon={wp} fillPower={fillPower} onRule={openRule} />)}</ul>}
-      <SpellBox c={c} m={m} />
+      <SpellBox c={c} m={m} onRule={openRule} />
       {(m.upgrades?.length ?? 0) > 0 && (
         <div className="grid gap-0.5 text-xs">
           <p><span className="text-muted-foreground">{t("upgrades")} </span>{m.upgrades!.map((id) => upgradeById(id)?.name ?? id).join(" · ")}</p>
@@ -343,7 +344,7 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
             const aid = u.id === "neu-first-aid" && usable && hasUpgrade(m, u.id) ? firstAidTargets(st, m) : null;
             return (
               <div key={u.id} className="grid gap-1 text-muted-foreground">
-                <p><span className={gone ? "line-through" : ""}>{u.name}: {u.text}</span>{gone ? ` (${t("discarded")})` : ""}</p>
+                <p><span className={gone ? "line-through" : ""}><RuleName name={u.name} rule={upgradeRule(u.id)} onOpen={openRule} />: {u.text}</span>{gone ? ` (${t("discarded")})` : ""}</p>
                 {choice && (mine && st.phase === "setup"
                   ? (
                     <NativeSelect className="h-7 px-2 text-xs" aria-label={u.name} value={String(pick)} onChange={(e) => c.send({ type: "PICK_UPGRADE", id: m.id, upgrade: u.id, pick: Number(e.target.value) })}>

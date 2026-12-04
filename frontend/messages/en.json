@@ -2926,7 +2926,9 @@
       "skill": "Skill",
       "trait": "Trait",
       "art": "Combat Art",
-      "spellcraft": "Spellcraft"
+      "spellcraft": "Spellcraft",
+      "spell": "Spell",
+      "upgrade": "Upgrade"
     },
     "interactTake": "Take {name}",
     "interactNeutral": "Make {name} Neutral",
@@ -2950,7 +2952,9 @@
     "hostilePassHint": "The table will not wait for you again in this Hostiles' turn.",
     "hostileIntentAttack": "Intent: attack with {weapon} → {target}",
     "hostileIntentDodge": "Intent: Dodge",
-    "hostileIntentNothing": "Intent: no Action"
+    "hostileIntentNothing": "Intent: no Action",
+    "rulesSourceSpellbook": "Text: Eldfall Chronicles Skirmish – Spellbook (errata Feb 2026). © Freecompany d.o.o.",
+    "rulesSourceUpgrades": "Text: Eldfall Chronicles Skirmish – Upgrade cards (errata Feb 2026). © Freecompany d.o.o."
   },
   "maps3d": {
     "title": "3D maps",

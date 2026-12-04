@@ -42,8 +42,8 @@ Hostile to figurki prowadzone przez stół wg kart Behavior (podręcznik s. 43�
 - **Water Elemental** – gdy jest celem ataku, po deklaracji, a przed kośćmi, przesuwa się 2″ w stronę najbliższego wroga.
   Jeśli przez ten krok atak przestałby być możliwy, zostaje w miejscu i atak idzie tak, jak go zadeklarowano.
 - **Rooting Embrace** (Earth Elemental, reakcja): gdy nie jest Engaged, ma w Awareness więcej niż jednego wroga i żaden
-  z nich nie jest Immobilized – rzut INT osobno na każdego wroga w Awareness, trafiony jest Immobilized. Stół nie liczy
-  Hostile Many i rozstrzyga czar od razu (bez konfrontacji z Akcją gracza).
+  z nich nie jest Immobilized – rzut INT osobno na każdego wroga w Awareness, trafiony jest Immobilized. Czar nie kosztuje
+  Many (Spellbook); stół rozstrzyga go od razu, bez konfrontacji z Akcją gracza.
 - **Okno kości** – gdy Akcja Hostile wymaga rzutu reagującej figurki gracza, stół deklaruje Akcję (`ROLL_PENDING` z
   `table: true`) i czeka, aż ten gracz kliknie rzut; może wcześniej poprawić modyfikatory. W grze solo kości lecą od razu.
 - **Mniej klikania** – `HOSTILE_GO { pass: true }`: gracz nie reaguje już do końca tury Hostile i stół na niego nie czeka.
@@ -57,7 +57,7 @@ Hostile to figurki prowadzone przez stół wg kart Behavior (podręcznik s. 43�
 - Hostile nie wspina się ani nie skacze, ale chodzi po terenie nie wyższym niż 1″ (`HOSTILE_STEP`) i staje na nim;
   wyższy teren obchodzi.
 - Po ostatniej rundzie nie ma tury Hostile – gra kończy się z turą drugiego gracza (decyzja z 5.12.2026).
-- Rooting Embrace bez Many i bez konfrontacji (patrz wyżej).
+- Rooting Embrace bez konfrontacji z Akcją gracza (patrz wyżej).
 - Colossus, Gargoyle i Golem mają karty, ale żadna misja ich jeszcze nie wystawia.
 
 ## Testy

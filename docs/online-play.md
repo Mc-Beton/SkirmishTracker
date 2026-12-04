@@ -453,6 +453,11 @@ Wybór przeciwnej strony stołu = zdarzenie `MAP_TURNED`: mapa (teren, znaczniki
 
 **Hostile (4.12.2026).** Strażnicy w Supply Run i Avatar w Toxic Infestation są na stole i gra nimi stół wg kart Behavior: trzecia strona (`side = 2`), tura Hostile po turach obu graczy (`HOSTILE_TURN_STARTED` → ruch z karty → `HOSTILE_WAITING` → gracze reagują i wysyłają `HOSTILE_GO` → akcja z karty → … → `HOSTILE_TURN_ENDED`), reakcje Hostile w turach graczy. Szczegóły i uproszczenia: `docs/hostiles.md`.
 
-**Jeszcze nie ma:** dosłowne treści czarów i ulepszeń.
+**Treści czarów i ulepszeń (5.12.2026).** `tools/make_glossary.py` czyta teraz trzy PDF-y: podręcznik, Spellbook i karty Upgrade
+(`python tools/make_glossary.py <podręcznik> <Spellbook> <Upgrade>`). Czary: tabele Spellbooka składane z położenia słów na stronie
+(kolumny wg nagłówka, wiersze wg komórki ELEMENT), 97 wpisów `spell:<spellcraft>:<nazwa>` – efekt dosłownie, pod nim PW / Type / RCH / STK.
+Ulepszenia: 45 wpisów `upgrade:<id>`; nazwy na kartach są grafiką, więc strona PDF → id z `upgrades.ts` jest w tabeli `UPGRADE_PAGES`,
+a linie przedmiotów (tabelki broni) są tam przepisane ręcznie. Na karcie figurki nazwa czaru i ulepszenia otwiera pełną treść;
+wpis Spellcraftu pokazuje czary treścią ze Spellbooka. Czarów i ulepszeń nie linkuje się z treści innych zasad (za dużo zbieżnych słów).
 
 **Testy:** `cd rules; npm test` – 116 (w tym 16 nowych: sześć misji Season 2, Combat Art, osłona, Sweep czaru, okno kości przy Dodge, Dash, Recovery Check, wybory w sekwencji, szablon w reakcji, przygotowanie gry, fazy). `npx tsc --noEmit`, `npx eslint src/components/table src/lib/table`, `npm run test:table` – czyste. Nieuruchomione: `next build`, backend (`gradlew build`), sam stół w przeglądarce.

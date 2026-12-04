@@ -2926,7 +2926,9 @@
       "skill": "Skill",
       "trait": "Trait",
       "art": "Combat Art",
-      "spellcraft": "Spellcraft"
+      "spellcraft": "Spellcraft",
+      "spell": "Czar",
+      "upgrade": "Upgrade"
     },
     "interactTake": "Przejmij: {name}",
     "interactNeutral": "Zneutralizuj: {name}",
@@ -2950,7 +2952,9 @@
     "hostilePassHint": "Stół nie będzie już na Ciebie czekał w tej turze Hostile.",
     "hostileIntentAttack": "Zamiar: atak {weapon} → {target}",
     "hostileIntentDodge": "Zamiar: Dodge",
-    "hostileIntentNothing": "Zamiar: brak Akcji"
+    "hostileIntentNothing": "Zamiar: brak Akcji",
+    "rulesSourceSpellbook": "Treść: Eldfall Chronicles Skirmish – Spellbook (errata 02.2026). © Freecompany d.o.o.",
+    "rulesSourceUpgrades": "Treść: Eldfall Chronicles Skirmish – karty Upgrade (errata 02.2026). © Freecompany d.o.o."
   },
   "maps3d": {
     "title": "Mapy 3D",
