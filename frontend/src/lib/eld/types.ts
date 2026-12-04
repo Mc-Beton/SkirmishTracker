@@ -311,7 +311,7 @@ export interface Activation {
   taunted?: string[];
   tauntUsed?: boolean;
   /** The Action is declared and waits for the dice: the sides that still have to press Roll. */
-  roll?: { cmd: Command; wait: Side[]; from: Side };
+  roll?: { cmd: Command; wait: Side[]; from: Side; /** Declared by the table for a Hostile. */ table?: boolean };
   /**
    * The Sequence has stopped at a player's choice (a Chain Attack, the Berserker's roll). `dice` and `answers` are what
    * has been rolled and answered so far: with the answer the same command is resolved again from them.
@@ -422,7 +422,7 @@ export interface TableState {
    * The Hostiles' turn, after both players' turns of a round. `wait`: the players who have not yet said they are done
    * reacting to the Hostile that is activated. `next` / `round`: the turn that begins when the Hostiles are done.
    */
-  hostile?: { wait: Side[]; next: Side; round: number };
+  hostile?: { wait: Side[]; next: Side; round: number; /** Players who react no more this Hostile turn. */ pass?: Side[] };
 }
 
 /** Strategic Phase (Stratagems, the rolls of States), then the Upkeep hands out Activation Points and the Tactical Phase begins; End Phase. */
@@ -515,7 +515,7 @@ export type Command =
   /** Clue Trail, after the round: move a marker the opponent controlled up to 6" (not into scenery). */
   | { type: 'SHIFT_MARKER'; id: string; x: number; y: number; side?: Side }
   /** The Hostiles' turn: this player has declared its Reactions (or none) – the table goes on. */
-  | { type: 'HOSTILE_GO' }
+  | { type: 'HOSTILE_GO'; /** No more Reactions from this player until the Hostiles are done. */ pass?: boolean }
   /** The Active Player ends the Strategic Phase: Upkeep, then the Tactical Phase. */
   | { type: 'END_STRATEGIC' }
   /** The Active Player ends the Tactical Phase: the End Phase (a Ranger's Movement, then End turn). */
@@ -577,7 +577,7 @@ export type EventBody =
   | { type: 'HOSTILE_TURN_STARTED'; ap: Record<string, number>; next: Side; round: number }
   /** A Hostile is activated and has moved: these players may react before it acts. */
   | { type: 'HOSTILE_WAITING'; wait: Side[] }
-  | { type: 'HOSTILE_READY'; seat: Side }
+  | { type: 'HOSTILE_READY'; seat: Side; pass?: boolean }
   | { type: 'HOSTILE_TURN_ENDED' }
   | { type: 'INITIATIVE_ROLLED'; seat: Side; roll: number }
   | { type: 'STRATEGIC_PENDING'; seat: Side; round: number; rolls: PendingRoll[] }
@@ -616,7 +616,7 @@ export type EventBody =
   | { type: 'SCHEME_SCORED'; seat: Side; code: string; delta: number; text: string; auto: boolean; /** What the table makes the Scheme worth. Schemes are entered on the score sheet by the players: nothing is added (delta 0). */ worth?: number }
   | { type: 'MODEL_REACTED'; id: string; intent?: Intent; weapon?: number; mods?: Mods; panic?: DiceResult; forced?: boolean; at?: Pt; /** Charm: the INT roll to react against the activated model. */ charm?: DiceResult; charmLevel?: number; /** Declared by the table because the model was Taunted. */ taunt?: boolean; /** Centre of the template of the Reaction. */ spot?: Pt }
   | { type: 'MOVE_UNDONE'; id: string }
-  | { type: 'ROLL_PENDING'; cmd: Command; wait: Side[]; from: Side }
+  | { type: 'ROLL_PENDING'; cmd: Command; wait: Side[]; from: Side; table?: boolean }
   | { type: 'ROLL_READIED'; seat: Side }
   | { type: 'ROLL_CANCELLED' }
   | ({ type: 'DECISION_PENDING' } & Decision)

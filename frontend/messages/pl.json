@@ -2945,7 +2945,12 @@
     "hostileGo": "Dalej (koniec reakcji)",
     "hostileGoHint": "Hostile wykona Akcję, gdy obaj gracze klikną „Dalej”. Zadeklarowane Reakcje zostaną rozpatrzone razem z nią.",
     "hostileWaiting": "Czekamy na przeciwnika…",
-    "hintHostile": "Tura Hostile: wybierz swoją figurkę i zareaguj na karcie albo kliknij „Dalej”."
+    "hintHostile": "Tura Hostile: wybierz swoją figurkę i zareaguj na karcie albo kliknij „Dalej”.",
+    "hostilePass": "Bez reakcji do końca tury Hostile",
+    "hostilePassHint": "Stół nie będzie już na Ciebie czekał w tej turze Hostile.",
+    "hostileIntentAttack": "Zamiar: atak {weapon} → {target}",
+    "hostileIntentDodge": "Zamiar: Dodge",
+    "hostileIntentNothing": "Zamiar: brak Akcji"
   },
   "maps3d": {
     "title": "Mapy 3D",

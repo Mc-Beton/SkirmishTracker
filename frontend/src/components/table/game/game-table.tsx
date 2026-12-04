@@ -22,6 +22,7 @@ import { useGameContent } from "@/lib/content";
 import { AOE_POINT, areaOf, attackOptions, fallRolls, planAttack, reactiveTemplate, weaponAt } from "@/lib/eld/combat.ts";
 import { canStartGame, checkMove, leaderMorale, moveRolls, reactionDice, summonSpotProblem, tallyOf, ZONES } from "@/lib/eld/engine.ts";
 import { baseRadius, normDeg } from "@/lib/eld/geometry.ts";
+import { hostileIntent } from "@/lib/eld/hostiles.ts";
 import { profileById } from "@/lib/eld/profiles.ts";
 import { MARKER_RADIUS, questByCode } from "@/lib/eld/quests.ts";
 import { modelStats } from "@/lib/eld/stats.ts";
@@ -410,7 +411,7 @@ export function GameTable({ tableId }: { tableId: string }) {
       title: `${activated.name}${target ? ` → ${target.name}` : ""}`,
       rows,
       canRoll: viewer.canAct && r.wait.some((x) => viewer.solo || viewer.side === x),
-      canCancel: mayControl(viewer, r.from),
+      canCancel: !r.table && mayControl(viewer, r.from),
       onRoll: () => send({ type: "ROLL_DICE" }),
       onCancel: () => send({ type: "CANCEL_ROLL" }),
     };
@@ -578,6 +579,8 @@ export function GameTable({ tableId }: { tableId: string }) {
     : t("hintOver");
 
   let status: React.ReactNode = null;
+  // What the activated Hostile will do by its card, so the players know what they react to.
+  const intent = hostileTurn ? hostileIntent(st) : null;
   if (playing && a && activated) {
     const spd = modelStats(activated).spd;
     const reacting = Object.entries(a.reactions).map(([rid, r]) => `${st.models.find((m) => m.id === rid)?.name ?? "?"} (${r.intent === "other" ? "reaction" : r.intent})`);
@@ -605,6 +608,7 @@ export function GameTable({ tableId }: { tableId: string }) {
         <span>
           <strong>{activated.name}</strong>
           {a.action === null ? ` · ${t("statusMoved", { moved: a.moved.toFixed(1), walk: spd, run: spd * 2 })}` : ` · ${t("statusAction", { action: a.action === "deathblow" ? "Death Blow" : cap(a.action) })}`}
+          {intent && <span style={{ color: SIDE_TEXT[2] }}> · {intent.action === "attack" ? t("hostileIntentAttack", { weapon: intent.weapon ?? "", target: intent.target ?? "" }) : intent.action === "dodge" ? t("hostileIntentDodge") : t("hostileIntentNothing")}</span>}
           {canRetreat(st, activated) && ` · Hit and Retreat: ${Math.max(0, spd - (a.retreated ?? 0)).toFixed(1)}″`}
           {reacting.length > 0 && <span className="text-muted-foreground"> · {t("statusReacting")}: {reacting.join(", ")}</span>}
           {a.panic === "flee" && a.action === null && <span className="text-amber-400"> · {t("panicFlee")}</span>}
@@ -923,8 +927,11 @@ export function GameTable({ tableId }: { tableId: string }) {
                 <Button disabled={!canStartGame(st)} title={canStartGame(st) ? undefined : t("beginGameWait")} onClick={() => send({ type: "START_GAME" })}>{t("beginGame")}</Button>
               )}
               {playing && <PhaseTrack step={st.pendingTurn ? undefined : st.step} upkeep={banner?.kind === "phase" && banner.step === "upkeep"} t={t} />}
-              {hostileTurn && viewer.canAct && !a?.decision && (hostileMine
-                ? <Button title={t("hostileGoHint")} onClick={() => send({ type: "HOSTILE_GO" })}>{t("hostileGo")}</Button>
+              {hostileTurn && viewer.canAct && !a?.decision && !a?.roll && (hostileMine
+                ? <>
+                    <Button title={t("hostileGoHint")} onClick={() => send({ type: "HOSTILE_GO" })}>{t("hostileGo")}</Button>
+                    {st.hostile!.wait.length > 0 && <Button variant="outline" title={t("hostilePassHint")} onClick={() => send({ type: "HOSTILE_GO", pass: true })}>{t("hostilePass")}</Button>}
+                  </>
                 : <span className="text-sm text-muted-foreground">{t("hostileWaiting")}</span>)}
               {playing && viewer.canAct && myTurn && a && !a.pending && !a.roll && !a.decision && (
                 <Button variant="outline" onClick={() => send({ type: "END_ACTIVATION" })}>{t("endActivation")}</Button>

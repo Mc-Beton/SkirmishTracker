@@ -1,4 +1,4 @@
-# Hostile – figurki prowadzone przez stół (stan na 4.12.2026)
+# Hostile – figurki prowadzone przez stół (stan na 5.12.2026)
 
 Hostile to figurki prowadzone przez stół wg kart Behavior (podręcznik s. 43–46). Występują w misjach Season 2:
 **Supply Run** (po jednym Tier III przy każdym stosie Resources) i **Toxic Infestation** (Avatar – Tier III na środku od 2. rundy).
@@ -32,17 +32,36 @@ Hostile to figurki prowadzone przez stół wg kart Behavior (podręcznik s. 43�
 - **Widok:** trzeci kolor (fiolet), baner i znacznik „Tura Hostile”, przycisk „Dalej (koniec reakcji)”, karta Hostile
   bez przycisków akcji.
 
+## Rozszerzenia (5.12.2026)
+
+- **Ruch omijający teren** – `approach()` w `hostiles.ts`: gdy prosta droga jest zablokowana, szuka najkrótszej drogi
+  po siatce 0,5″ (A*), ścina rogi tam, gdzie przejście jest wolne, i idzie nią tyle, ile ma ruchu; ostatni odcinek kończy
+  w kontakcie z celem. Dotyczy ruchu z karty i ruchu po Dodge.
+- **Dodge z ruchem** – po Dodge (w reakcji albo jako własna Akcja) Hostile przesuwa się o połowę SPD (w górę) tak, jak
+  mówi karta: w stronę atakującego albo najbliższego wroga. Strażnik atakowany z ponad 16″ od stosu zostaje w miejscu.
+- **Water Elemental** – gdy jest celem ataku, po deklaracji, a przed kośćmi, przesuwa się 2″ w stronę najbliższego wroga.
+  Jeśli przez ten krok atak przestałby być możliwy, zostaje w miejscu i atak idzie tak, jak go zadeklarowano.
+- **Rooting Embrace** (Earth Elemental, reakcja): gdy nie jest Engaged, ma w Awareness więcej niż jednego wroga i żaden
+  z nich nie jest Immobilized – rzut INT osobno na każdego wroga w Awareness, trafiony jest Immobilized. Stół nie liczy
+  Hostile Many i rozstrzyga czar od razu (bez konfrontacji z Akcją gracza).
+- **Okno kości** – gdy Akcja Hostile wymaga rzutu reagującej figurki gracza, stół deklaruje Akcję (`ROLL_PENDING` z
+  `table: true`) i czeka, aż ten gracz kliknie rzut; może wcześniej poprawić modyfikatory. W grze solo kości lecą od razu.
+- **Mniej klikania** – `HOSTILE_GO { pass: true }`: gracz nie reaguje już do końca tury Hostile i stół na niego nie czeka.
+  Stół czeka tylko na graczy, których figurka z AP spełnia warunki reakcji na aktywowanego Hostile.
+- **Zamiar** – `hostileIntent(state)`: co aktywowany Hostile zrobi wg karty (broń i cel); widać to w pasku statusu.
+- **Środowisko Toxic** (Toxic Infestation) – `inToxic()`: figurka w 2″ od pnącza rzuca T w swojej fazie strategicznej,
+  porażka to 1 rana. Nie dotyczy Survival (Toxic), Elementali i Constructów.
+
 ## Uproszczenia tej wersji
 
-- Ruch po prostej w stronę celu (`walkToward`) – bez omijania terenu.
-- *Rooting Embrace* (reakcja Earth Elementala) nie jest grana – stosuje się następny wiersz karty.
-- Water Elemental nie przesuwa się 2″, gdy jest celem ataku; Hostile po udanym Dodge nie rusza się.
-- Środowisko Toxic (2″ wokół pnącza) nie jest jeszcze w silniku.
-- Po ostatniej rundzie nie ma tury Hostile (gra kończy się z turą drugiego gracza).
-- Reakcje graczy w turze Hostile rozstrzyga serwer od razu po „Dalej” (bez osobnego okna kości dla każdego gracza).
+- Hostile nie wspina się ani nie skacze, ale chodzi po terenie nie wyższym niż 1″ (`HOSTILE_STEP`) i staje na nim;
+  wyższy teren obchodzi.
+- Po ostatniej rundzie nie ma tury Hostile – gra kończy się z turą drugiego gracza (decyzja z 5.12.2026).
+- Rooting Embrace bez Many i bez konfrontacji (patrz wyżej).
 - Colossus, Gargoyle i Golem mają karty, ale żadna misja ich jeszcze nie wystawia.
 
 ## Testy
 
 `rules/tests/rules.test.ts`: karty (profil, Tier, bronie), strażnicy Supply Run (wystawienie, tura Hostile, czekanie na
-obu graczy, reakcja gracza, blokada komend), sen / reakcja wg karty / powrót na miejsce, Avatar (wejście, Mana, PZ, powrót).
+obu graczy, reakcja gracza, okno kości, blokada komend), sen / reakcja wg karty / powrót na miejsce, Avatar (wejście, Mana, PZ,
+powrót), „bez reakcji do końca tury”, droga wokół ściany, Water Elemental (2″ i ruch po Dodge), Rooting Embrace, Toxic.

@@ -142,7 +142,7 @@ export const QUESTS: QuestDef[] = [
       'Corner deployment; the two Toxic Vines lie 5" from the edges in the other corners, Neutral at first.',
       'From round 2: Interact and 1 Mana take a Neutral Vine; Interacting with a Controlled one makes it Neutral (not summoned models).',
       'At the end of each round every Controlled Vine moves 5" towards the centre and becomes Neutral.',
-      'The Avatar of the Infestation (a Tier III Hostile) stands in the middle from round 2: the table plays it by its Behavior card. Wounding it from within 6" gives 1 Mana. The Toxic Environment within 2" of a Vine is not played by the table yet.',
+      'The Avatar of the Infestation (a Tier III Hostile) stands in the middle from round 2: the table plays it by its Behavior card. Wounding it from within 6" gives 1 Mana. Within 2" of a Vine is a Toxic Environment: a T roll in the Strategic Phase, a Wound on a failure (not for Survival (Toxic), Elementals and Constructs).',
     ],
     markers: [
       { id: 'vine-1', name: 'Toxic Vine A', at: { x: 31 / 36, y: 5 / 36 }, radius: 2, kind: 'vine' },

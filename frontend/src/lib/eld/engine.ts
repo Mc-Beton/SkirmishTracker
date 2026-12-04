@@ -6,7 +6,7 @@ import { engagers, sight } from './los.ts';
 import { DEFAULT_POINTS, deploySpot } from './content.ts';
 import { partyPoints, partyProblems, upgradesOf } from './party.ts';
 import { figureKind, profileById, type Profile } from './profiles.ts';
-import { cardOf, hostileAction, hostileAwake, hostileMove, hostileReaction, hostilesOfTier } from './hostiles.ts';
+import { cardOf, hostileAction, hostileAwake, hostileDodgeMove, hostileMove, hostileReaction, hostilesOfTier, hostileStepAside } from './hostiles.ts';
 import { bountyFor, MARKER_RADIUS, questByCode, schemeByCode, SIGIL_PW, SIGIL_RADIUS, sigilByName, sigilByRoll } from './quests.ts';
 import { baseRadius } from './geometry.ts';
 import { awareness, hasBoon, hasClass, hasEnchant, hasSkill, hasTrait, modelStats, profileOf } from './stats.ts';
@@ -1612,6 +1612,7 @@ function strategic(state: TableState, side: Side, d20: () => number, skip: strin
     const undead = hasTrait(m, 'Undead');
     if (now.states.includes('Bleeding') && now.hp > 0 && !roll(t, 'Bleeding, T')) now = woundOnce(now.hp, now.states, undead);
     if (now.states.includes('Poisoned') && now.hp > 0 && !roll(t - 6, 'Poisoned, T −6')) now = woundOnce(now.hp, now.states, undead);
+    if (inToxic(state, m) && now.hp > 0 && !roll(t, 'Toxic Environment, T')) now = woundOnce(now.hp, now.states, undead);
     // Recovery Check, rolled again once when an ally stands in Base Contact and neither model is Engaged.
     const helped = () => !m.states.includes('Engaged') && state.models.some((o) => o.side === m.side && o.id !== m.id && !isOut(o) && !o.states.includes('Engaged') && gap(o, m) <= CONTACT);
     // First Aid of a model it is within the Awareness of (or its own): discarded, the Recovery Check succeeds.
@@ -1666,6 +1667,7 @@ export function strategicRolls(state: TableState, side: Side): PendingRoll[] {
     const t = modelStats({ ...m, states }).t;
     if (states.includes('Bleeding') && m.hp > 0) out.push({ id: m.id, who: m.name, what: 'Bleeding, T', target: Math.max(0, t) });
     if (states.includes('Poisoned') && m.hp > 0) out.push({ id: m.id, who: m.name, what: 'Poisoned, T −6', target: Math.max(0, t - 6) });
+    if (inToxic(state, m) && m.hp > 0) out.push({ id: m.id, who: m.name, what: 'Toxic Environment, T', target: Math.max(0, t) });
     const medic = state.models.some((o) => o.side === m.side && hasUpgrade(o, 'neu-first-aid') && (o.id === m.id || (!isOut(o) && gap(o, m) <= awareness(modelStats(o)) + CONTACT)));
     if (states.includes('Incapacitated') && m.hp === 0 && !medic) out.push({ id: m.id, who: m.name, what: 'Recovery Check, T', target: Math.max(0, t) });
   }
@@ -1689,6 +1691,16 @@ function beginDeployment(state: TableState): string {
   p.turn = state.first;
   if (p.mode === 'alternate' && onShelfOf(state, state.first).length === 0) p.turn = nextDeployer(state, state.first);
   return `Deployment: ${SIDE_NAME[p.turn]} deploys first`;
+}
+
+/**
+ * Toxic Infestation, Toxic Spores: within 2" of a Toxic Vine is a Toxic Environment – a T roll in the model's
+ * Strategic Phase, a Wound on a failure. Not for Survival (Toxic), Elementals and Constructs.
+ */
+export function inToxic(state: TableState, m: Model): boolean {
+  if (state.quest !== 'toxic-infestation' || isOut(m)) return false;
+  if (hasTrait(m, 'Elemental') || hasTrait(m, 'Construct') || profileOf(m).traits.some((x) => x.startsWith('Survival') && x.includes('Toxic'))) return false;
+  return state.markers.some((k) => k.kind === 'vine' && dist(m, k) - baseRadius(m.size) <= 2 + 0.011);
 }
 
 /** A player's turn begins: Schemes that end now, the dice of the Strategic Phase (they may wait for the player), Upkeep. */
@@ -1778,19 +1790,80 @@ function guardsReturn(state: TableState): EventBody[] {
 }
 
 /** The Reactions the Hostiles declare to a player's Action, by the REACTIVE side of their cards. */
-function hostileReactions(state: TableState, cmd: Command): EventBody[] {
+function hostileReactions(state: TableState, cmd: Command, d20: () => number, aside = true): EventBody[] {
   const a = state.activation;
   const active = a ? state.models.find((m) => m.id === a.id) : undefined;
   if (!a || !active || active.side === HOSTILE || a.action !== null || a.pending) return [];
   const out: EventBody[] = [];
-  for (const h of state.models) {
-    const card = h.side === HOSTILE ? cardOf(h) : undefined;
-    if (!card || h.id in a.reactions || isOut(h) || h.ap < 1) continue;
-    const check = reactCheck(state, h);
+  for (const id of state.models.filter((m) => m.side === HOSTILE).map((m) => m.id)) {
+    const now = after(state, out);
+    const h = now.models.find((m) => m.id === id)!;
+    const card = cardOf(h);
+    if (!card || isOut(h)) continue;
+    // Water Elemental: the target of the Attack, it flows 2" towards the closest enemy first.
+    const step = aside ? hostileStepAside(now, h, card, cmd) : null;
+    if (step) {
+      out.push(...hostileWalk(now, h, [step.to], step.toward, 'free', true));
+      out.push(...engagement(after(state, out)));
+    }
+    const world = after(state, out);
+    const me = world.models.find((m) => m.id === id)!;
+    const act = world.activation!;
+    if (id in act.reactions || me.ap < 1) continue;
+    const check = reactCheck(world, me);
     if (!check.ok) continue;
-    const r = hostileReaction(state, h, card, active, cmd);
+    const r = hostileReaction(world, me, card, world.models.find((m) => m.id === active.id)!, cmd);
     if (!r || (check.dodgeOnly && r.intent !== 'dodge')) continue;
-    out.push({ type: 'MODEL_REACTED', id: h.id, intent: r.intent, weapon: r.intent === 'attack' ? r.weapon : 0, mods: { ...NO_MODS } });
+    if (r.intent === 'cast') {
+      // Rooting Embrace: every enemy within its Awareness is Immobilized on a successful casting roll.
+      const int = intOf(world, me);
+      const lines: { text: string; dice?: DiceResult }[] = [{ text: `${me.name} casts ${r.spell} in Reaction: every enemy within its Awareness` }];
+      const results: { id: string; hp: number; states: StateName[] }[] = [];
+      for (const t of r.targets) {
+        const roll = rollDice(1, int, `${r.spell} on ${t.name}, INT`, d20);
+        const hit = (roll.successes ?? 0) > 0 && !immuneTo(t, 'Immobilized');
+        lines.push({ text: `${r.spell} on ${t.name}: 1d20 vs INT ${int} – ${hit ? 'Immobilized' : (roll.successes ?? 0) > 0 ? 'no effect' : 'missed'}`, dice: roll });
+        if (hit && !t.states.includes('Immobilized')) results.push({ id: t.id, hp: t.hp, states: [...t.states, 'Immobilized'] });
+      }
+      out.push({ type: 'MODEL_REACTED', id, intent: 'other', weapon: 0, mods: { ...NO_MODS } }, { type: 'EFFECT', lines, results });
+      continue;
+    }
+    out.push({ type: 'MODEL_REACTED', id, intent: r.intent, weapon: r.intent === 'attack' ? r.weapon : 0, mods: { ...NO_MODS } });
+  }
+  return out;
+}
+
+/** Walking a Hostile along the points of its way. */
+function hostileWalk(state: TableState, h: Model, path: Pt[], toward: Pt, mode: MoveMode, free = false): EventBody[] {
+  const out: EventBody[] = [];
+  let from: Pt = { x: h.x, y: h.y };
+  let level = h.z ?? 0;
+  for (const to of path) {
+    if (dist(from, to) <= 0.05) continue;
+    // It walks over scenery up to 1" high: it stands on what is under it.
+    const z = round2(surfaceAt(state, to));
+    out.push({ type: 'MODEL_MOVED', id: h.id, from, to, facing: facingTo(to, toward), dist: round2(dist(from, to)), cost: free ? 0 : round2(dist(from, to)), mode, ...(z !== level ? { z } : {}) });
+    from = to;
+    level = z;
+  }
+  return out;
+}
+
+/** A player's Action is resolved: the Hostiles that dodged it move half their Speed, the way their cards say. */
+function hostileDodges(state: TableState): EventBody[] {
+  const a = state.activation;
+  const active = a ? state.models.find((m) => m.id === a.id) : undefined;
+  if (!a || !active || active.side === HOSTILE || a.action === null) return [];
+  const out: EventBody[] = [];
+  for (const [id, r] of Object.entries(a.reactions)) {
+    const now = after(state, out);
+    const h = now.models.find((m) => m.id === id);
+    const card = h && h.side === HOSTILE ? cardOf(h) : undefined;
+    if (!h || !card || r.intent !== 'dodge' || r.moved > 0) continue;
+    const move = hostileDodgeMove(now, h, card, now.models.find((m) => m.id === active.id) ?? null);
+    if (!move) continue;
+    out.push(...hostileWalk(now, h, move.path, move.toward, 'react'));
+    out.push(...engagement(after(state, out)));
   }
   return out;
 }
@@ -1818,14 +1891,31 @@ function hostileStep(state: TableState, ctx: DecideContext): EventBody[] {
       const world = after(now, turned);
       const cmd: Command = act.action === 'attack' ? { type: 'ACTION', action: 'attack', weapon: act.weapon, target: act.target } : { type: 'ACTION', action: act.action };
       let done: EventBody[];
+      let declared = cmd;
       try {
         done = decideCore(world, cmd, table);
       } catch (e) {
         if (!(e instanceof RuleError)) throw e;
-        done = decideCore(world, { type: 'ACTION', action: 'nothing' }, table);
+        declared = { type: 'ACTION', action: 'nothing' };
+        done = decideCore(world, declared, table);
+      }
+      // The players whose reacting models have dice in this roll throw them themselves: the dice window.
+      const rollers = ctx.solo ? [] : ([0, 1] as const).filter((side) => reactionDice(world, declared).some((id) => world.models.some((m) => m.id === id && m.side === side && !isOut(m))));
+      if (rollers.length > 0) {
+        out.push(...turned, { type: 'ROLL_PENDING', cmd: declared, wait: [...rollers], from: rollers[0]!, table: true });
+        return out;
       }
       out.push(...turned, ...done);
       continue;
+    }
+    if (a && a.action === 'dodge' && h && h.side === HOSTILE && !isOut(h) && a.dodged === 0) {
+      // Its own Dodge: half its Speed, the way the card says.
+      const move = hostileDodgeMove(now, h, cardOf(h)!, null);
+      const steps = move ? hostileWalk(now, h, move.path, move.toward, 'react') : [];
+      if (steps.length > 0) {
+        out.push(...steps, ...engagement(after(state, [...out, ...steps])));
+        continue;
+      }
     }
     if (a) {
       out.push(...closeActivation(now, table));
@@ -1841,16 +1931,15 @@ function hostileStep(state: TableState, ctx: DecideContext): EventBody[] {
     // Movement Step, by the card.
     out.push({ type: 'MODEL_ACTIVATED', id: next.id });
     const move = hostileMove(now, next, cardOf(next)!);
-    const walk = (from: Model, to: Pt, toward: Model, run: boolean): EventBody => ({ type: 'MODEL_MOVED', id: next.id, from: { x: from.x, y: from.y }, to, facing: facingTo(to, toward), dist: round2(dist(from, to)), cost: round2(dist(from, to)), mode: run ? 'run' : 'walk' });
-    if (move && 'to' in move) out.push(walk(next, move.to, move.toward, move.run));
+    if (move && 'path' in move) out.push(...hostileWalk(now, next, move.path, move.toward, move.run ? 'run' : 'walk'));
     else if (move) {
       out.push({ type: 'MODEL_ROTATED', id: next.id, facing: move.turn });
-      if (move.then && dist(next, move.then.to) > 0.05) out.push(walk(next, move.then.to, move.then.toward, false));
+      if (move.then) out.push(...hostileWalk(now, next, move.then.path, move.then.toward, 'walk'));
     }
     out.push(...engagement(after(state, out)));
     // The players may react (with a model that still has Activation Points); then the table goes on.
     const moved = after(state, out);
-    const wait = ([0, 1] as const).filter((side) => moved.models.some((m) => m.side === side && !isOut(m) && m.ap > 0 && reactCheck(moved, m).ok));
+    const wait = ([0, 1] as const).filter((side) => !turn.pass?.includes(side) && moved.models.some((m) => m.side === side && !isOut(m) && m.ap > 0 && reactCheck(moved, m).ok));
     if (wait.length > 0) {
       out.push({ type: 'HOSTILE_WAITING', wait: [...wait] });
       return out;
@@ -2182,7 +2271,9 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       const made: EventBody = { type: 'DECISION_MADE', seat: asked.ask.side, yes: cmd.yes === true, kind: asked.ask.kind, who: asked.ask.who };
       const rest = settle(after(state, [made]), asked.cmd, { ...ctx, side: asked.from, ...(asked.table ? { table: true } : {}) }, { dice: asked.dice, answers: [...asked.answers, cmd.yes === true] });
       // In the Hostiles' turn the table goes on once the Action is resolved.
-      const on = state.hostile && !rest.some((e) => e.type === 'DECISION_PENDING') ? hostileStep(after(state, [made, ...rest]), ctx) : [];
+      const open = rest.some((e) => e.type === 'DECISION_PENDING');
+      const then = after(state, [made, ...rest]);
+      const on = open ? [] : state.hostile ? hostileStep(then, ctx) : hostileDodges(then);
       return [made, ...rest, ...on];
     }
     if (cmd.type !== 'ROLL') fail('DECIDING', `${SIDE_NAME[asked.ask.side]} has a choice to make first`);
@@ -2192,8 +2283,18 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
   // An Action that is resolved now goes through `settle`, so it can stop at a choice.
   if (((cmd.type === 'ACTION' && cmd.hold !== true) || cmd.type === 'PROTECT') && !choosing()) {
     // The Hostiles react to a player's Action first, by their cards.
-    const pre = cmd.type === 'ACTION' ? hostileReactions(state, cmd) : [];
-    return pre.length ? [...pre, ...settle(after(state, pre), cmd, ctx)] : settle(state, cmd, ctx);
+    let pre = cmd.type === 'ACTION' && !state.hostile ? hostileReactions(state, cmd, ctx.d20) : [];
+    let done: EventBody[];
+    try {
+      done = pre.length ? settle(after(state, pre), cmd, ctx) : settle(state, cmd, ctx);
+    } catch (e) {
+      // The Water Elemental's 2" took it out of the Attack: it stays where it was, the Attack goes as declared.
+      if (!(e instanceof RuleError) || !pre.some((x) => x.type === 'MODEL_MOVED')) throw e;
+      pre = hostileReactions(state, cmd, ctx.d20, false);
+      done = pre.length ? settle(after(state, pre), cmd, ctx) : settle(state, cmd, ctx);
+    }
+    const all = [...pre, ...done];
+    return done.some((x) => x.type === 'DECISION_PENDING') ? all : [...all, ...hostileDodges(after(state, all))];
   }
   if (state.activation?.pending && cmd.type !== 'PROTECT' && cmd.type !== 'ROLL') fail('PENDING', 'An Attack has been declared: the Reactive Player decides about Protector first');
   if (state.phase === 'finished' && cmd.type !== 'ROLL' && cmd.type !== 'REVEAL_SCHEME' && cmd.type !== 'ADD_VP') fail('GAME_OVER', 'The game is over');
@@ -2204,9 +2305,17 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       const seats = (ctx.solo ? waiting.wait : waiting.wait.filter((x) => x === ctx.side)).map((seat) => ({ type: 'ROLL_READIED', seat }) as EventBody);
       if (seats.length === 0) fail('NOT_YOURS', 'Your dice are not needed for this roll');
       const then = after(state, seats);
-      return then.activation?.roll ? seats : [...seats, ...decideCore(then, { ...waiting.cmd, hold: false } as Command, { ...ctx, side: waiting.from })];
+      if (then.activation?.roll) return seats;
+      if (waiting.table) {
+        // The Hostile's Action, declared by the table: resolved now, and the Hostiles' turn goes on.
+        const done = decideCore(then, { ...waiting.cmd, hold: false } as Command, TABLE(ctx.d20));
+        const open = done.some((e) => e.type === 'DECISION_PENDING');
+        return [...seats, ...done, ...(open ? [] : hostileStep(after(then, done), ctx))];
+      }
+      return [...seats, ...decideCore(then, { ...waiting.cmd, hold: false } as Command, { ...ctx, side: waiting.from })];
     }
     if (cmd.type === 'CANCEL_ROLL') {
+      if (waiting.table) fail('NOT_YOURS', 'The table declared this Action for a Hostile');
       if (!may(ctx, waiting.from)) fail('NOT_YOURS', 'Only the player who declared the Action can call it back');
       return [{ type: 'ROLL_CANCELLED' }];
     }
@@ -2964,7 +3073,7 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
     }
     case 'HOSTILE_GO': {
       const h = state.hostile ?? fail('NOT_NOW', 'It is not the Hostiles\' turn');
-      const seats = (ctx.solo ? h.wait : h.wait.filter((x) => x === ctx.side)).map((seat) => ({ type: 'HOSTILE_READY', seat }) as EventBody);
+      const seats = (ctx.solo ? h.wait : h.wait.filter((x) => x === ctx.side)).map((seat) => ({ type: 'HOSTILE_READY', seat, ...(cmd.pass === true ? { pass: true } : {}) }) as EventBody);
       if (h.wait.length > 0 && seats.length === 0) fail('NOT_YOURS', 'The table waits for the other player');
       const then = after(state, seats);
       return then.hostile!.wait.length > 0 ? seats : [...seats, ...hostileStep(then, ctx)];
@@ -3444,7 +3553,10 @@ function applyCore(state: TableState, ev: GameEvent): void {
       if (state.hostile) state.hostile.wait = [...ev.wait];
       break;
     case 'HOSTILE_READY':
-      if (state.hostile) state.hostile.wait = state.hostile.wait.filter((x) => x !== ev.seat);
+      if (state.hostile) {
+        state.hostile.wait = state.hostile.wait.filter((x) => x !== ev.seat);
+        if (ev.pass && !state.hostile.pass?.includes(ev.seat)) state.hostile.pass = [...(state.hostile.pass ?? []), ev.seat];
+      }
       break;
     case 'HOSTILE_TURN_ENDED':
       delete state.hostile;
@@ -3559,7 +3671,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
       break;
     }
     case 'ROLL_PENDING':
-      if (state.activation) state.activation.roll = { cmd: ev.cmd, wait: [...ev.wait], from: ev.from };
+      if (state.activation) state.activation.roll = { cmd: ev.cmd, wait: [...ev.wait], from: ev.from, ...(ev.table ? { table: true } : {}) };
       log('turn', `The Action is declared – waiting for ${ev.wait.map((x) => SIDE_NAME[x]).join(' and ')} to roll`);
       break;
     case 'ROLL_READIED': {

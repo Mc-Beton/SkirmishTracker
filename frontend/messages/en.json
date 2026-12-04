@@ -2945,7 +2945,12 @@
     "hostileGo": "Go on (done reacting)",
     "hostileGoHint": "The Hostile takes its Action once both players press \"Go on\". Declared Reactions are resolved with it.",
     "hostileWaiting": "Waiting for the other player…",
-    "hintHostile": "Hostiles' turn: select one of your figures and react on its card, or press \"Go on\"."
+    "hintHostile": "Hostiles' turn: select one of your figures and react on its card, or press \"Go on\".",
+    "hostilePass": "No reactions for the rest of the Hostiles' turn",
+    "hostilePassHint": "The table will not wait for you again in this Hostiles' turn.",
+    "hostileIntentAttack": "Intent: attack with {weapon} → {target}",
+    "hostileIntentDodge": "Intent: Dodge",
+    "hostileIntentNothing": "Intent: no Action"
   },
   "maps3d": {
     "title": "3D maps",

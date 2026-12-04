@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_POINTS, defaultTerrain, deploySpot, FACTIONS, profilesOf, randomParty } from '../../frontend/src/lib/eld/content.ts';
 import { areaOf, areaVictims, artOptions, attackOptions, bestArt, confront, formationArm, gap, immuneTo, moraleOf, isTargetless, planAttack, reactiveTemplate, pointTarget, resolveAction, UNARMED_INDEX, weaponAt } from '../../frontend/src/lib/eld/combat.ts';
-import { apply, canStartGame, snailDue, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
-import { HOSTILE_CARDS, hostilesOfTier } from '../../frontend/src/lib/eld/hostiles.ts';
+import { apply, canStartGame, inToxic, snailDue, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
+import { approach, HOSTILE_CARDS, hostileIntent, hostilesOfTier } from '../../frontend/src/lib/eld/hostiles.ts';
 import { engagers, sight } from '../../frontend/src/lib/eld/los.ts';
 import { baseRadius, heightProfile, inShallowWater, checkPath, checkPlacement, circleHitsPolygon, edgeDistance, facingTo, moveCost, pointInPolygon, rect, segmentDistance, onShelf, shelfHidden, shelfPlacement, surfaceAt } from '../../frontend/src/lib/eld/geometry.ts';
 import { limitIn, PARTY_FACTIONS, partyPoints, partyProblems, recruitPool } from '../../frontend/src/lib/eld/party.ts';
@@ -3617,7 +3617,7 @@ const round2t = (n: number): number => Math.round(n * 100) / 100;
 const hostiles = (s: TableState): Model[] => s.models.filter((m) => m.side === 2);
 /** The players have nothing more to react with: the table plays the Hostiles' turn to its end. */
 const hostilesPlay = (s: TableState): void => {
-  for (let n = 0; n < 40 && s.hostile; n++) run(s, { type: 'HOSTILE_GO' });
+  for (let n = 0; n < 40 && s.hostile; n++) run(s, s.activation?.roll ? { type: 'ROLL_DICE' } : { type: 'HOSTILE_GO' });
   assert.equal(s.hostile, undefined);
 };
 
@@ -3649,8 +3649,16 @@ test('Supply Run: a Tier III Hostile guards each pile and takes its turn after b
   run(s, { type: 'HOSTILE_GO' }, { side: 0, solo: false });
   assert.deepEqual(s.hostile?.wait, [1]);
   assert.equal(code(() => run(s, { type: 'HOSTILE_GO' }, { side: 0, solo: false })), 'NOT_YOURS');
+  // The players see what the Hostile is about to do.
+  assert.deepEqual(hostileIntent(s)?.action, 'attack');
   const from = s.log.length;
   run(s, { type: 'HOSTILE_GO' }, { side: 1, solo: false, d20: () => 10 });
+  // The table declares the Hostile's Attack; Blue has a Dodge to roll, so the dice wait for Blue (and only Blue).
+  assert.deepEqual([s.activation?.roll?.wait, s.activation?.roll?.table], [[0], true]);
+  assert.equal(code(() => run(s, { type: 'CANCEL_ROLL' }, { side: 0, solo: false })), 'NOT_YOURS');
+  assert.equal(code(() => run(s, { type: 'ROLL_DICE' }, { side: 1, solo: false })), 'NOT_YOURS');
+  run(s, { type: 'ROLL_DICE' }, { side: 0, solo: false, d20: () => 10 });
+  assert.equal(s.activation?.roll, undefined);
   const text = s.log.slice(from).map((l) => l.text).join('\n');
   assert.match(text, /\(Hostile\) attacks Clan Champion/);
   assert.match(text, /Clan Champion.*Dodge|Dodge.*Clan Champion|dodges/i);
@@ -3706,4 +3714,112 @@ test('Toxic Infestation: the Avatar comes in round 2, gives Mana and 1 VP, and c
   // With the next turn another Avatar stands in the middle.
   run(s, { type: 'END_TURN' });
   assert.equal(hostiles(s).filter((m) => m.avatar).length, 1);
+});
+
+test('Hostiles: a player who passes is not asked again in that Hostile turn', () => {
+  const s = season('supply-run');
+  begin(s);
+  round(s);
+  assert.deepEqual(s.hostile?.wait, [0, 1]);
+  run(s, { type: 'HOSTILE_GO', pass: true }, { side: 0, solo: false });
+  run(s, { type: 'HOSTILE_GO', pass: true }, { side: 1, solo: false });
+  // Nobody reacts any more: the table plays the Hostiles' turn to its end by itself.
+  assert.equal(s.hostile, undefined);
+});
+
+test('Hostiles walk round what stands in their way', () => {
+  const s = table([wall('w', 18, 18, 1, 8, 4)]);
+  run(s, add('sum-earth-elemental', 12, 18, 0, true));
+  run(s, add('hel-citadel-guard', 24, 18, 1, true));
+  const h = model(s, 'a1');
+  const foe = model(s, 'b1');
+  const path = approach(s, h, foe, 12);
+  const end = path[path.length - 1]!;
+  // Straight on it would stop in front of the wall; it goes round its end and comes out on the other side.
+  const walked = path.reduce((n, p, i) => n + Math.hypot(p.x - (i ? path[i - 1]!.x : h.x), p.y - (i ? path[i - 1]!.y : h.y)), 0);
+  assert.ok(path.length >= 2 && walked <= 12.05, JSON.stringify(path));
+  assert.ok(end.x > 19 && Math.hypot(end.x - foe.x, end.y - foe.y) < 6, JSON.stringify(path));
+  assert.ok(path.every((p) => !(p.x > 17 && p.x < 19 && p.y > 13.5 && p.y < 22.5)), 'no point inside the wall');
+  // It neither climbs nor jumps, but scenery up to 1" high it simply walks over – and stands on it.
+  const low = table([wall('w', 18, 18, 4, 30, 1)]);
+  run(low, add('sum-earth-elemental', 12, 18, 0, true));
+  run(low, add('hel-citadel-guard', 24, 18, 1, true));
+  assert.deepEqual(approach(low, model(low, 'a1'), model(low, 'b1'), 6), [{ x: 18, y: 18 }]);
+  const high = table([wall('w', 18, 18, 4, 30, 1.5)]);
+  run(high, add('sum-earth-elemental', 12, 18, 0, true));
+  run(high, add('hel-citadel-guard', 24, 18, 1, true));
+  assert.ok(approach(high, model(high, 'a1'), model(high, 'b1'), 6).every((q) => q.x < 16), 'a wall 1.5" high stops it');
+  // With nothing in the way it goes straight, into Base Contact.
+  const open = table([]);
+  run(open, add('sum-earth-elemental', 12, 18, 0, true));
+  run(open, add('hel-citadel-guard', 20, 18, 1, true));
+  assert.equal(approach(open, model(open, 'a1'), model(open, 'b1'), 12).length, 1);
+});
+
+/** A Hostile of this profile put on the table of a running game. */
+const hostileAt = (s: TableState, profileId: string, x: number, y: number): Model => {
+  run(s, add(profileId, x, y, 0, true));
+  const h = s.models[s.models.length - 1]!;
+  Object.assign(h, { side: 2, ap: 3, facing: 180 });
+  return h;
+};
+
+test('Water Elemental: flows 2" when it is attacked, and moves on after its Dodge', () => {
+  const s = season('magic-stones');
+  begin(s);
+  const h = hostileAt(s, 'sum-water-elemental', 18, 18);
+  // The Flameshaper casts at it from 10" away; the Citadel Guard is the closest enemy, 5" to its left.
+  Object.assign(model(s, 'b1'), { x: 11, y: 18 });
+  Object.assign(model(s, 'b2'), { x: 18, y: 6, facing: 180 });
+  run(s, { type: 'END_TURN' });
+  if (s.pendingTurn) run(s, { type: 'ROLL_STRATEGIC' });
+  if (s.step === 'strategic') run(s, { type: 'END_STRATEGIC' });
+  run(s, { type: 'ACTIVATE', id: 'b2' });
+  const spell = attackOptions(model(s, 'b2')).find((o) => o.weapon.type.includes('Spell') && o.weapon.type.includes('Ranged'))!;
+  const from = s.log.length;
+  run(s, { type: 'ACTION', action: 'attack', weapon: spell.index, target: h.id }, { d20: () => 20 });
+  const text = s.log.slice(from).map((l) => l.text).join('\n');
+  // 2" towards the Guard before the dice, a Dodge against the Spell, then half its Speed more.
+  assert.equal(s.activation?.reactions[h.id]?.intent, 'dodge', text);
+  assert.ok(h.x < 16 - 0.01 && Math.abs(h.y - 18) < 0.5, `${h.x},${h.y}\n${text}`);
+  assert.ok((s.activation?.reactions[h.id]?.moved ?? 0) > 0);
+});
+
+test('Earth Elemental: Rooting Embrace in Reaction when it is crowded', () => {
+  const s = season('magic-stones');
+  begin(s);
+  const h = hostileAt(s, 'sum-earth-elemental', 18, 18);
+  Object.assign(model(s, 'a1'), { x: 18, y: 22, facing: 0 });
+  Object.assign(model(s, 'a2'), { x: 21, y: 21, facing: 0 });
+  run(s, { type: 'ACTIVATE', id: 'a1' });
+  run(s, { type: 'ACTION', action: 'nothing' }, { d20: () => 1 });
+  assert.equal(s.activation?.reactions[h.id]?.intent, 'other');
+  assert.ok(model(s, 'a1').states.includes('Immobilized') && model(s, 'a2').states.includes('Immobilized'));
+  assert.ok(s.log.some((l) => /casts Rooting Embrace in Reaction/.test(l.text)));
+  run(s, { type: 'END_ACTIVATION' });
+  // With an Immobilized enemy in its Awareness it does not cast again: the next line of the card (Hurl).
+  Object.assign(h, { ap: 3 });
+  run(s, { type: 'ACTIVATE', id: 'a2' });
+  run(s, { type: 'ACTION', action: 'nothing' });
+  assert.equal(s.activation?.reactions[h.id]?.intent, 'attack');
+});
+
+test('Toxic Infestation: within 2" of a Vine a model rolls T in its Strategic Phase or suffers a Wound', () => {
+  const s = season('toxic-infestation');
+  begin(s);
+  const vine = s.markers.find((k) => k.kind === 'vine')!;
+  const a1 = model(s, 'a1');
+  Object.assign(a1, { x: vine.x, y: vine.y + 1.5 });
+  assert.ok(inToxic(s, a1) && !inToxic(s, model(s, 'a2')));
+  const hp = a1.hp;
+  run(s, { type: 'END_TURN' });
+  hostilesPlay(s);
+  run(s, { type: 'END_TURN' }, { d20: () => 20 });
+  hostilesPlay(s);
+  if (s.pendingTurn) run(s, { type: 'ROLL_STRATEGIC' }, { d20: () => 20 });
+  assert.equal(s.active, 0);
+  assert.equal(a1.hp, hp - 1);
+  assert.ok(s.log.some((l) => /Toxic Environment/.test(l.text)));
+  // Elementals are immune to it.
+  assert.equal(inToxic(s, hostileAt(s, 'sum-earth-elemental', vine.x + 1.5, vine.y)), false);
 });
