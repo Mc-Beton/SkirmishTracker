@@ -64,7 +64,7 @@ export const SPELLS: Spell[] = [
   // ---- Armamancy ----
   sp('Armamancy', 'Elder', 1, 'Ethereal Blades', 'Sorcery', 'PW INT−3, Strike 5 (3 in the Reactive Role). By successful Attack rolls: 2 – PW +6; 3 – Armor-Piercing; 4 – Stagger.', atk('INT-3', '0', '5', 'Melee', 'Strike 3 in the Reactive Role. Combo by successful rolls')),
   sp('Armamancy', 'Elder', 2, 'Void Lance', 'Sorcery', 'PW INT+2, Reach 6. Armor-Piercing. (Models in the line are not hit automatically.)', atk('INT+2', '6', '1', 'Melee', 'Armor-Piercing')),
-  sp('Armamancy', 'Elder', 3, 'Spectral Greatsword', 'Sorcery', 'PW INT+2, Reach 2. Armor-Piercing, Stagger. (Sweep I by hand.)', atk('INT+2', '2', '1', 'Melee', 'Armor-Piercing, Stagger')),
+  sp('Armamancy', 'Elder', 3, 'Spectral Greatsword', 'Sorcery', 'PW INT+2, Reach 2. Armor-Piercing, Stagger, Sweep I.', atk('INT+2', '2', '1', 'Melee', 'Armor-Piercing, Stagger, Sweep I')),
 
   // ---- Art of Conjuration ----
   sp('Art of Conjuration', 'Earth', 1, 'Summon Gargoyle', 'Conjuration', 'Ritual. Summons a Gargoyle.', undefined, 1),
@@ -86,7 +86,7 @@ export const SPELLS: Spell[] = [
   sp('Electromancy', 'Air', 1, 'Electrification', 'Sorcery', 'PW INT, Reach 0. Ignore Armor, Stun. (Ricochet (4) by hand.)', atk('INT', '0', '1', 'Ranged/Melee', 'Ignore Armor, Stun')),
 
   // ---- Art of Enchanting ----
-  sp('Art of Enchanting', 'Fire', 1, 'Burning Touch', 'Enchantment', 'Reach 16. Target gains Burn (1), Sweep I.', on('16', '1', { traits: ['Burn 1'] })),
+  sp('Art of Enchanting', 'Fire', 1, 'Burning Touch', 'Enchantment', 'Reach 16. Target gains Burn (1), Sweep I.', on('16', '1', { traits: ['Burn 1'], meleeTraits: ['Sweep I'] })),
   sp('Art of Enchanting', 'Fire', 2, 'Melting Touch', 'Enchantment', 'Reach 16. Target gains Burn, Ignore Armor.', on('16', '1', { traits: ['Burn 1', 'Ignore Armor'] })),
   sp('Art of Enchanting', 'Fire', 3, 'Flameskin', 'Enchantment', 'Reach 16. An attacker within 1" suffers a PW 10 Hit with Burn (1).', on('16')),
   sp('Art of Enchanting', 'Water', 1, 'Cutting Chill', 'Enchantment', 'Reach 16. Melee Attacks +2 PW and Immobilize on Hit.', on('16', '1', { meleePw: 2, meleeTraits: ['Immobilize'] })),
@@ -136,7 +136,7 @@ export const SPELLS: Spell[] = [
 
   // ---- Kitsune no Mai ----
   sp('Kitsune no Mai', 'Fire', 1, 'Burning Resolve', 'Healing', 'Reach 10. A model with 0 AP regains 1 AP.', on('10', '1', { ap: 1 })),
-  sp('Kitsune no Mai', 'Fire', 1, 'Flare', 'Sorcery', 'PW INT, Reach 3. Burn (2). (Sweep II by hand.)', atk('INT', '3', '1', 'Ranged/Melee', 'Burn (2)')),
+  sp('Kitsune no Mai', 'Fire', 1, 'Flare', 'Sorcery', 'PW INT, Reach 3. Burn (2), Sweep II.', atk('INT', '3', '1', 'Ranged/Melee', 'Burn (2), Sweep II')),
 
   // ---- Necromancy ----
   sp('Necromancy', 'Profane', 1, 'Command the Undead', 'Sorcery', 'Casting Aura. INT roll to take control of a Tier I Undead (Tier II: 1 Mana).'),
@@ -146,7 +146,7 @@ export const SPELLS: Spell[] = [
   sp('Necromancy', 'Profane', 2, 'Soul Leech', 'Enchantment', 'Reach 10. The caster gains 1 Mana whenever the model deals a Wound.', on('10')),
   sp('Necromancy', 'Profane', 3, 'A Second Chance', 'Healing', 'Reach 16, Strike 2. The target regains 1 HP (and 1 AP if it was Incapacitated).', on('16', '2', { heal: 1 })),
   sp('Necromancy', 'Profane', 3, 'Life Leech', 'Enchantment', 'Reach 10. The model gains 1 HP for each Wound it deals.', on('10')),
-  sp('Necromancy', 'Profane', 4, 'Corroding Embrace', 'Sorcery', 'PW 14, Reach 3. Armor-Piercing, Poison II. (Sweep II by hand.)', atk('14', '3', '1', 'Ranged/Melee', 'Armor-Piercing, Poison II')),
+  sp('Necromancy', 'Profane', 4, 'Corroding Embrace', 'Sorcery', 'PW 14, Reach 3. Armor-Piercing, Poison II, Sweep II.', atk('14', '3', '1', 'Ranged/Melee', 'Armor-Piercing, Poison II, Sweep II')),
   sp('Necromancy', 'Profane', 4, 'Leeching Bolt', 'Sorcery', 'PW INT, Reach 16. (The caster regains 1 HP per Wound dealt – by hand.)', atk('INT', '16', '1', 'Ranged')),
   sp('Necromancy', 'Profane', 5, 'Raise the Undead', 'Conjuration', 'Casting Aura. Summons 2 Tier I or 1 Tier II Undead at a Dead model.', undefined, 2),
   sp('Necromancy', 'Profane', 5, 'Reanimation', 'Healing', 'Casting Aura. Each Undead in reach regains full HP and may stop being Dead.', undefined, 1),
@@ -156,7 +156,7 @@ export const SPELLS: Spell[] = [
 
   // ---- Art of Sorcery ----
   sp('Art of Sorcery', 'Fire', 1, 'Ignite', 'Sorcery', 'PW INT, Reach 16, Strike STA. Burn (1).', atk('INT', '16', 'STA', 'Ranged', 'Burn (1)')),
-  sp('Art of Sorcery', 'Fire', 2, 'Flare', 'Sorcery', 'PW INT, Reach 3. Burn (2). (Sweep II by hand.)', atk('INT', '3', '1', 'Ranged/Melee', 'Burn (2)')),
+  sp('Art of Sorcery', 'Fire', 2, 'Flare', 'Sorcery', 'PW INT, Reach 3. Burn (2), Sweep II.', atk('INT', '3', '1', 'Ranged/Melee', 'Burn (2), Sweep II')),
   sp('Art of Sorcery', 'Fire', 3, 'Fireball', 'Sorcery', 'PW INT, Reach 16, Circular L, Targetless. Burn (1).', atk('INT', '16, AoE: Circular L', '1', 'Ranged', 'Burn (1), Targetless')),
   sp('Art of Sorcery', 'Water', 1, 'Water Lash', 'Sorcery', 'PW 8, Reach 16, Strike STA. Knockback (2).', atk('8', '16', 'STA', 'Ranged/Melee', 'Knockback (2)')),
   sp('Art of Sorcery', 'Water', 2, 'Piercing Stream', 'Sorcery', 'PW INT, Reach 16, Strike 2. Armor-Piercing.', atk('INT', '16', '2', 'Ranged', 'Armor-Piercing')),

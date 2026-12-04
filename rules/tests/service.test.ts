@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { deploySpot } from '../../frontend/src/lib/eld/content.ts';
 import { apply, emptyState, RuleError } from '../../frontend/src/lib/eld/engine.ts';
+import { onShelf } from '../../frontend/src/lib/eld/geometry.ts';
 import type { Command, GameEvent, Side, TableState } from '../../frontend/src/lib/eld/types.ts';
 import { partyFrom, questFor, terrainFrom } from '../mapping.ts';
 import { checkMap, command, create, forget, join, NeedLog, type Hands } from '../service.ts';
@@ -71,6 +73,23 @@ test('map shapes become terrain; only quests the engine runs are passed on', () 
   assert.equal(questFor('MAGIC_STONES'), null);
 });
 
+/** After the roll-off: the winner takes the turn order and goes first, the other keeps its side; both deploy, the game starts. */
+function prepare(b: Backend): void {
+  const winner = b.state().prep!.winner;
+  const loser: Side = winner === 0 ? 1 : 0;
+  b.send({ type: 'PREP_TAKE', take: 'order' }, winner);
+  b.send({ type: 'PREP_FIRST', first: winner }, winner);
+  b.send({ type: 'PREP_SIDE', far: false, mode: 'party' }, loser);
+  for (const side of [winner, loser]) {
+    for (const m of b.state().models.filter((x) => x.side === side && onShelf(b.state(), x) !== null)) {
+      const spot = deploySpot(b.state(), side, m.size)!;
+      b.send({ type: 'MOVE_MODEL', id: m.id, x: spot.x, y: spot.y }, side);
+    }
+    b.send({ type: 'DEPLOY_DONE' }, side);
+  }
+  b.send({ type: 'START_GAME' }, winner);
+}
+
 test('create, join and a first exchange with the dice window', () => {
   const b = start('svc-1');
   let s = b.state();
@@ -93,10 +112,13 @@ test('create, join and a first exchange with the dice window', () => {
   assert.equal(b.state().phase, 'setup');
   b.send({ type: 'ROLL_INITIATIVE' }, 0);
   b.send({ type: 'ROLL_INITIATIVE' }, 1);
+  // The roll-off is done: its winner chooses, then the parties are deployed and the game is started.
+  assert.deepEqual([b.state().phase, b.state().prep?.stage], ['setup', 'choice']);
+  prepare(b);
   s = b.state();
   assert.equal(s.phase, 'playing');
   assert.equal(s.round, 1);
-  // Everybody left on a shelf was put into the Deployment Zone.
+  // Everybody stands in a Deployment Zone.
   assert.ok(s.models.every((m) => m.y > 0 && m.y < 36));
   const active = s.active;
   const mover = s.models.find((m) => m.side === active)!;
@@ -129,8 +151,8 @@ test('corner deployment, tokens and conceding', () => {
   let s = b.state();
   assert.equal(s.deploy, 'corner');
   const mine = s.models.find((m) => m.side === 0)!;
-  assert.throws(() => b.send({ type: 'MOVE_MODEL', id: mine.id, x: 30, y: 33 }, 0), RuleError);
-  b.send({ type: 'MOVE_MODEL', id: mine.id, x: 3, y: 32 }, 0);
+  // Nobody deploys before the roll-off and the choice of sides.
+  assert.throws(() => b.send({ type: 'MOVE_MODEL', id: mine.id, x: 3, y: 32 }, 0), RuleError);
   b.send({ type: 'ADD_MARKER', name: 'Stone', x: 18, y: 18 }, 0);
   s = b.state();
   const token = s.markers.find((k) => k.kind === 'token')!;
@@ -142,10 +164,11 @@ test('corner deployment, tokens and conceding', () => {
   assert.equal(b.state().phase, 'setup');
   b.send({ type: 'ROLL_INITIATIVE' }, 0);
   b.send({ type: 'ROLL_INITIATIVE' }, 1);
+  prepare(b);
   s = b.state();
   assert.equal(s.phase, 'playing');
-  // Auto-deployed models stand inside their corners.
-  for (const m of s.models) assert.ok(Math.hypot(m.x - (m.side === 0 ? 0 : 36), m.y - (m.side === 0 ? 36 : 0)) <= 9.01, `${m.name} at ${m.x},${m.y}`);
+  // The models stand inside their corners.
+  for (const m of s.models) assert.ok(Math.hypot(m.x - (m.side === 0 ? 36 : 0), m.y - (m.side === 0 ? 36 : 0)) <= 9.01, `${m.name} at ${m.x},${m.y}`);
   b.send({ type: 'REMOVE_MARKER', id: token.id }, 0);
   const end = b.send({ type: 'CONCEDE' }, 1);
   assert.equal(end.find((e) => e.type === 'GAME_FINISHED')?.winner, 0);

@@ -88,7 +88,7 @@ class GameFlowIntegrationTest {
     void contentIsPublic() throws Exception {
         mvc.perform(get("/api/content"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.quests.length()").value(7))
+                .andExpect(jsonPath("$.quests.length()").value(9))
                 .andExpect(jsonPath("$.turns").value(5));
     }
 

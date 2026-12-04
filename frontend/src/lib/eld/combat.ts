@@ -3,7 +3,7 @@ import { engagers, inFrontArc, sight } from './los.ts';
 import type { Weapon } from './profiles.ts';
 import { enchantFx, isSpell, spellElementOf, spellNamed, spellWeapons } from './spells.ts';
 import { hasBoon, hasClass, hasEnchant, hasSkill, hasTrait, modelStats, profileOf, STAT_LABEL, weaponNumbers, type StatKey } from './stats.ts';
-import type { Dealt, DiceResult, Intent, KitUse, Mods, Model, Pt, StateName, TableState, Until } from './types.ts';
+import type { Dealt, DiceResult, Intent, KitUse, Mods, Model, Pt, Side, StateName, TableState, Until } from './types.ts';
 import { hasUpgrade } from './upgrades.ts';
 import { BASE_SIZES } from './types.ts';
 
@@ -241,6 +241,65 @@ export function artOptions(m: Model, ranged: boolean): { id: string; label: stri
   return out;
 }
 
+// ---- choices inside a Sequence ----
+// Some abilities are the player's call at the moment they would take effect (a Chain Attack on this Hit, the
+// Berserker's roll against these Wounds). The resolution stops there (NeedChoice) and is run again with the answer;
+// the dice rolled so far are kept by the caller, so nothing is rolled twice. Outside `withChoices` every such
+// ability is simply used (previews, the checks before the dice).
+
+/** A question to a player in the middle of a Sequence. */
+export interface Ask {
+  side: Side;
+  kind: 'chain' | 'berserker';
+  /** The model whose ability it is. */
+  who: string;
+  target?: string;
+  text: string;
+}
+
+export class NeedChoice extends Error {
+  ask: Ask;
+  /** What has happened in the Sequence up to the question. */
+  lines: { text: string; dice?: DiceResult }[];
+  constructor(ask: Ask, lines: { text: string; dice?: DiceResult }[]) {
+    super(ask.text);
+    this.ask = ask;
+    this.lines = lines;
+  }
+}
+
+let choiceBox: { answers: boolean[]; n: number } | null = null;
+
+/** Runs `fn` with the answers given so far; the first question without an answer throws NeedChoice. */
+export function withChoices<T>(answers: boolean[], fn: () => T): T {
+  const prev = choiceBox;
+  choiceBox = { answers, n: 0 };
+  try {
+    return fn();
+  } finally {
+    choiceBox = prev;
+  }
+}
+export const choosing = (): boolean => choiceBox !== null;
+
+function choose(ask: Ask, lines: { text: string; dice?: DiceResult }[]): boolean {
+  if (!choiceBox) return true;
+  if (choiceBox.n < choiceBox.answers.length) return choiceBox.answers[choiceBox.n++]!;
+  throw new NeedChoice(ask, lines.map((l) => ({ ...l })));
+}
+
+/** `Mods.art` for an Attack made without any Combat Art. */
+export const NO_ART = 'none';
+
+/** The Combat Art level an Attack uses when the player picked none: the highest level of the model's first fitting Art. */
+export function bestArt(m: Model, ranged: boolean): string {
+  const options = artOptions(m, ranged);
+  if (options.length === 0) return '';
+  const name = parseArt(options[0]!.id)!.name;
+  const own = options.filter((o) => parseArt(o.id)!.name === name);
+  return own[own.length - 1]!.id;
+}
+
 // ---- planning an attack ----
 
 export interface AttackPlan {
@@ -469,14 +528,16 @@ export function planAttack(state: TableState, attacker: Model, target: Model, we
   // Combat Art.
   let art: ArtLevel | null = null;
   const notes: string[] = [];
-  if (mods.art) {
-    const chosen = artOptions(attacker, ranged).find((o) => o.id === mods.art);
-    const parsed = parseArt(mods.art);
-    if (!chosen || !parsed) return bad(`${attacker.name} cannot use ${mods.art} with ${weapon.name}`);
-    if (ctx.foeDuelist && parsed.level <= 3) notes.push(`${mods.art} cancelled by Duelist`);
+  // No level chosen: the highest level of its Combat Art applies (not to Spells, nor to an unmodified Chain Attack).
+  const artId = mods.art === NO_ART ? '' : mods.art || (spell || ctx.chain ? '' : bestArt(attacker, ranged));
+  if (artId) {
+    const chosen = artOptions(attacker, ranged).find((o) => o.id === artId);
+    const parsed = parseArt(artId);
+    if (!chosen || !parsed) return bad(`${attacker.name} cannot use ${artId} with ${weapon.name}`);
+    if (ctx.foeDuelist && parsed.level <= 3) notes.push(`${artId} cancelled by Duelist`);
     else {
       art = ARTS[parsed.name]!.levels[parsed.level - 1]!;
-      notes.push(mods.art);
+      notes.push(artId);
     }
   }
 
@@ -735,6 +796,24 @@ export interface ReactionInfo {
   mods: Mods;
   /** Attack of Opportunity: where the activated model was on its route when it came into Reach. */
   at?: Pt;
+  /** A circular template used in Reaction: where its centre is put (default: on the activated model). */
+  spot?: Pt;
+}
+
+/**
+ * A template used in Reaction. Targetless is for the Active Role only, so the activated model stays the target
+ * and has to be fully under the template; within that the reacting player may shift a circular one to catch
+ * others. `covers` false: it was put where it does not cover the target, and the Attack fails.
+ */
+export function reactiveTemplate(state: TableState, attacker: Model, weapon: Weapon, target: Model, spot?: Pt): { label: string; centre: Pt; covers: boolean; victims: Model[] } | null {
+  const area = areaOf(weapon);
+  if (!area) return null;
+  if (area.shape !== 'circle') return { label: area.label, centre: { x: target.x, y: target.y }, covers: true, victims: areaVictims(state, attacker, area, target) };
+  const r = baseRadius(target.size);
+  // A base too large for the template: the template goes on the middle of it.
+  const centre = spot && r <= area.r ? { x: spot.x, y: spot.y } : { x: target.x, y: target.y };
+  const covers = dist(centre, target) + r <= area.r + 0.011;
+  return { label: area.label, centre, covers, victims: covers ? areaVictims(state, attacker, area, centre) : [] };
 }
 
 interface Harm {
@@ -985,9 +1064,13 @@ export function resolveAction(
     };
     if (caused > 0 && has('Unkeen')) resist('Unkeen');
     // Once per turn, but for every Wound it would suffer at that moment: all the attackers of one Sequence (FAQ).
+    // Its player decides when: asked at the first Wounds it would suffer, and again later if it said no.
     if (caused > 0 && hasClass(victim, 'Berserker') && !(state.used[victim.id] ?? []).includes('Berserker')) {
-      if (!used.some((u) => u.id === victim.id && u.what === 'Berserker')) used.push({ id: victim.id, what: 'Berserker' });
-      resist('Berserker (once per turn)');
+      const already = used.some((u) => u.id === victim.id && u.what === 'Berserker');
+      if (already || choose({ side: victim.side, kind: 'berserker', who: victim.id, target: attacker.id, text: `${victim.name} would suffer ${woundsWord(caused)} from ${attacker.name}: roll Toughness to negate ${caused === 1 ? 'it' : 'them'} (Berserker, once per turn)?` }, lines)) {
+        if (!already) used.push({ id: victim.id, what: 'Berserker' });
+        resist('Berserker (once per turn)');
+      } else lines.push({ text: `${victim.name} keeps its Berserker roll for later` });
     }
     if (caused === 0) return 0;
     // Gargoyle's Claws: the first Wound it deals each turn gives it an AP and takes one from the wounded model.
@@ -1161,6 +1244,8 @@ export function resolveAction(
         .map((o) => planAttack(state, c, victim, o.index, NO_MODS, ctx))
         .find((p) => p.ok);
       if (!plan) continue;
+      // Once per Activation Sequence: its player may keep it for another Hit.
+      if (!choose({ side: c.side, kind: 'chain', who: c.id, target: victim.id, text: `${attacker.name} scored a Hit on ${victim.name}: does ${c.name} make its Chain Attack with ${plan.weapon!.name} (once per Activation Sequence)?` }, lines)) continue;
       chained.add(c.id);
       const rolls = rollStrikes(1, plan.attr, d20, plan.critMax);
       lines.push({ text: `${c.name}: Chain Attack on ${victim.name} with ${plan.weapon!.name}, 1d20 vs ${plan.attrName} ${plan.attr}`, dice: asDice(rolls, plan.attr, 'Chain Attack') });
@@ -1180,11 +1265,13 @@ export function resolveAction(
   const swept = new Set<string>();
   const sweep = (attacker: Model, victim: Model, plan: AttackPlan): void => {
     const level = plan.traits.includes('Sweep II') ? 2 : plan.traits.includes('Sweep I') ? 1 : 0;
-    if (level === 0 || plan.ranged || swept.has(attacker.id)) return;
+    // A Spell with Sweep (Flare, Corroding Embrace, Spectral Greatsword) sweeps within its own Reach, however it was cast.
+    const magic = isSpell(plan.weapon!);
+    if (level === 0 || (plan.ranged && !magic) || swept.has(attacker.id)) return;
     swept.add(attacker.id);
     const others = state.models.filter((o) => {
       if (o.id === attacker.id || o.id === victim.id || o.id === AOE_POINT || o.states.includes('Dead')) return false;
-      if (!reachCheck(attacker, o, plan.weapon!, 0).ok) return false;
+      if (!reachCheck(attacker, o, plan.weapon!, 0, magic ? spellReach(attacker) : 0).ok) return false;
       const eye = level === 2 ? { ...attacker, facing: facingTo(attacker, o) } : attacker;
       return sight(state, eye, o).los;
     });
@@ -1209,6 +1296,22 @@ export function resolveAction(
   const surprised = new Set<string>();
   /** The activated model as a reacting model saw it: where it came into Reach for an Attack of Opportunity. */
   const seenAt = (r: ReactionInfo | undefined): Model => (r?.at ? { ...active, x: r.at.x, y: r.at.y } : active);
+  /** A reacting model's template: its Hits land on every model under it; a declared Dodge may avoid them. */
+  const blast = (attacker: Model, plan: AttackPlan, landed: Strike[], tpl: NonNullable<ReturnType<typeof reactiveTemplate>>): void => {
+    if (landed.length === 0) {
+      lines.push({ text: `${tpl.label}: the template is not placed` });
+      return;
+    }
+    if (!tpl.covers) {
+      lines.push({ text: `${tpl.label} template: it does not fully cover ${active.name} – the Attack fails` });
+      return;
+    }
+    lines.push({ text: `${tpl.label} template: ${tpl.victims.length ? tpl.victims.map((m) => m.name).join(', ') : 'nobody'} under it` });
+    for (const v of tpl.victims) {
+      const dodges = v.id === active.id ? action === 'dodge' && dodge(active, attacker, mods.hit) : reactions[v.id]?.intent === 'dodge' && dodge(v, attacker, reactions[v.id]!.mods.hit);
+      strike(attacker, v, dodges ? landed.filter((x) => x.crit) : landed, plan);
+    }
+  };
   const assault = (target: Model, take?: (full: number) => number): void => {
     const reaction = reactions[target.id];
     const answering = reaction?.intent === 'attack';
@@ -1256,7 +1359,10 @@ export function resolveAction(
         lines.push({ text: `Confrontation: ${active.name} lands ${hitsWord(landed.length)}, ${target.name} lands ${hitsWord(theirs.length)}` });
       }
       theirs = [...theirs, ...theirRolls.auto];
-      strike(target, active, theirs, back);
+      // A template in Reaction that got through the Confrontation lands on everyone under it.
+      const tpl = reactiveTemplate(state, target, back.weapon!, seenAt(reaction), reaction.spot);
+      if (tpl) blast(target, back, theirs, tpl);
+      else strike(target, active, theirs, back);
     } else {
       rerolls(active, target, plan, mineRolls.rolls);
       stray(active, plan, mineRolls.rolls);
@@ -1304,9 +1410,13 @@ export function resolveAction(
     announce(model, active, plan, st.rolls, 'attacks');
     rerolls(model, active, plan, st.rolls);
     stray(model, plan, st.rolls);
-    let landed = [...st.rolls.filter((x) => x.hit), ...st.auto];
-    if (action === 'dodge' && landed.length > 0 && dodge(active, model, mods.hit)) landed = landed.filter((x) => x.crit);
-    strike(model, active, landed, plan);
+    const landed = [...st.rolls.filter((x) => x.hit), ...st.auto];
+    const tpl = reactiveTemplate(state, model, plan.weapon!, seenAt(r), r.spot);
+    if (!tpl) {
+      strike(model, active, action === 'dodge' && landed.length > 0 && dodge(active, model, mods.hit) ? landed.filter((x) => x.crit) : landed, plan);
+      continue;
+    }
+    blast(model, plan, landed, tpl);
   }
 
   if (action === 'dodge' && !reactors.some((x) => x.r.intent === 'attack')) lines.push({ text: `${active.name} dodges` });

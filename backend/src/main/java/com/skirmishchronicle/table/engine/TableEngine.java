@@ -594,8 +594,8 @@ public final class TableEngine {
             case STANDARD -> m.side == 0
                     ? p.y() - b.r() >= s.height - s.deploymentDepth - 1e-6
                     : p.y() + b.r() <= s.deploymentDepth + 1e-6;
-            // player 0 in the bottom-left corner, player 1 in the top-right corner
-            case CORNER -> p.dist(m.side == 0 ? new Vec(0, s.height) : new Vec(s.width, 0)) + b.r()
+            // player 0 in the bottom-right corner, player 1 in the top-left corner (Competitive Quests, Season 2)
+            case CORNER -> p.dist(m.side == 0 ? new Vec(s.width, s.height) : new Vec(0, 0)) + b.r()
                     <= GameState.CORNER_RADIUS + 1e-6;
         };
         if (!inZone) {

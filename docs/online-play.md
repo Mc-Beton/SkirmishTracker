@@ -102,7 +102,7 @@ Komendy (`type`): `FIRST_PLAYER`, `DEPLOY`, `READY`, `ACTIVATE`, `MOVE`, `FREE_M
 - **Scenariusz** wybierany przy zakładaniu stołu (opcjonalny); karta scenariusza w panelu gry.
 - **Strefy rozstawienia** wg scenariusza (`deploymentType` w `eldfall-core.json`, kolumna `game_tables.deployment`, V19):
   *standardowe* – pasy przy dolnej (gracz 1) i górnej (gracz 2) krawędzi, głębokość z mapy (domyślnie 8″);
-  *narożne* (Quarter War, Toxic Infestation) – ćwiartki koła 9″ w lewym dolnym (gracz 1) i prawym górnym (gracz 2)
+  *narożne* (Quarter War, Toxic Infestation) – ćwiartki koła 9″ w prawym dolnym (gracz 1) i lewym górnym (gracz 2; do 4.12.2026 lewy dolny / prawy górny)
   narożniku. Silnik sprawdza, czy cała podstawka mieści się w strefie. Bez scenariusza – standardowe.
   Na planszy strefy są delikatnie podświetlone (przycisk „Strefy rozstawienia” obok Awareness), przy zakładaniu
   stołu pod wyborem scenariusza jest szkic stref.
@@ -419,3 +419,30 @@ gdy usługa zasad odpowiada na `localhost:8090` (w CI startuje ją job backendu)
 - **Wynik do ELO i statystyk**: po końcu gry każdy gracz klika „Zatwierdź wynik” (`POST /api/tables/{id}/confirm-result`, `game_tables.result_ok_a/b`, migracja V31). Gdy zatwierdzą obaj, `FriendlyGameService.recordConfirmed` zapisuje grę własną od razu jako CONFIRMED, z punktami runda po rundzie (`friendly_turn_scores`); nikt nie potwierdza jej drugi raz w „Moich grach”. Każda komenda po zatwierdzeniu cofa oba zatwierdzenia.
 - **Poddanie**: liczy się jako przegrana poddającego – zwycięzca dostaje co najmniej 1 punkt, poddający najwyżej o 1 mniej; punkty ze stołu są w notatce gry.
 - Stoły turniejowe i wolne gry nie mają zatwierdzania (turniej: wynik idzie do meczu).
+
+### Poprawki po testach graczy (2026-12-04)
+
+Zmiany tylko w WarBracket (`frontend/src/lib/eld` rozjeżdża się tu z grą Eldfall Table – wszystkie miejsca mają w kodzie dopisek albo test w `rules/tests`).
+
+**Misje.** Open Hostilities i Awaiting Reinforcements są w `eldfall-core.json` (silnik liczył je już sam). Awaiting Reinforcements wg Competitive Quests Season 2: zasięg **7″**, model musi być w nim **w całości**; kara za złamanie zawieszenia broni nie dotyczy ataków na przywołane modele. Szkice misji (`deployment-preview.tsx`, `QUEST_MARKS`) pokazują żetony, znaczniki, Hostile i legendę.
+
+**Przygotowanie gry** (`state.prep`, podręcznik s. 36): Scheme → „Gotowe” (bez zatrzymanego Scheme'a `SCHEME_FIRST`) → roll-off (`ROLL_INITIATIVE` → `ROLLOFF_DONE`) → zwycięzca bierze jedną decyzję (`PREP_TAKE`: strona stołu albo kolejność), drugą podejmuje przeciwnik (`PREP_SIDE` z trybem rozstawienia `party` / `alternate`, `PREP_FIRST`) → rozstawienie w kolejności, 1. Gracz pierwszy (`NOT_YET`, `NOT_YOUR_DEPLOY`, `DEPLOYED`; w trybie `party` gracz kończy komendą `DEPLOY_DONE`) → gdy nikt nie stoi na półce, `START_GAME`. „Gotowe” nie rozstawia już figurek samo.
+Wybór przeciwnej strony stołu = zdarzenie `MAP_TURNED`: mapa (teren, znaczniki, obraz podłoża, rzeźba) obraca się o 180° wokół środka, a gracz 1 zostaje przy dolnej krawędzi – dzięki temu nic w silniku ani w widokach nie musi wiedzieć o zamianie stron (`state.turned` czytają tylko rysowanie podłoża 2D/3D i `reliefAt`).
+
+**Fazy tury** (`state.step`): Strategic → (Upkeep) → Tactical → End. `END_STRATEGIC`, `END_TACTICAL`, zdarzenie `PHASE_STARTED`. Silnik sam kończy fazę strategiczną przy pierwszej aktywacji (dla starych klientów i testów); stół wymaga przycisku. AP są wyliczane przy `TURN_STARTED` jak dotąd – Upkeep jest ogłaszany przy wejściu w fazę taktyczną. Recovery Check jest dobrowolny: `ROLL_STRATEGIC { skip: [id…] }`.
+
+**Wybory w trakcie sekwencji** (Chain Attack, rzut Berserkera): rozstrzyganie staje (`NeedChoice` w `combat.ts`), stół dostaje `DECISION_PENDING` z kośćmi rzuconymi do tej chwili i dotychczasowymi odpowiedziami, a po `DECIDE { yes }` ta sama komenda jest rozstrzygana jeszcze raz z tej taśmy – nic nie jest rzucane drugi raz. Odmowa zostawia zdolność na później (Chain Attack: raz na Activation Sequence; Berserker: raz na turę).
+
+**Pozostałe zasady.**
+- Combat Art: bez wyboru działa najwyższy poziom (`bestArt`); „bez Art” = `mods.art: 'none'`. Nie dotyczy czarów ani Chain Attack.
+- Heavy Cover tylko za terenem wyższym **i szerszym** od celu; węższy (filar, pień) daje Light.
+- Sweep działa też dla czarów (Flare, Corroding Embrace, Spectral Greatsword, Burning Touch) w zasięgu czaru.
+- Okno kości nie czeka na Dodge, którego nic nie może trafić (`reactionDice`).
+- Szablon w reakcji (`Reaction.spot`, `reactiveTemplate`): celem jest aktywowana figurka i szablon musi ją przykrywać w całości; okrągły można przesunąć. Wcześniej atak obszarowy w reakcji trafiał tylko cel.
+- Opcja stołu `SET_OPTION { templates: 'hidden' }` (przed startem): szablon nie podąża za kursorem, miejsce trzeba potwierdzić i nie da się go potem poprawić.
+
+**Interfejs.** Panele boczne mogą się chować (przyciski w nagłówku, `wb.table.panels` w przeglądarce) i wysuwać po najechaniu. Karta figurki ma tabelę zdolności; kliknięcie otwiera treść zasady z odnośnikami do innych zasad (`lib/table/glossary.json` z `tools/make_glossary.py`, 117 haseł: stany, klasy, skille, traity, Combat Arts – dosłownie z podręcznika v1.6; Spellcrafty jako skróty stołu).
+
+**Jeszcze nie ma:** pozostałe misje Season 2 prowadzone przez stół (Supply Run, Magic Stones, Quarter War, Clue Trail, Snail Chase, Toxic Infestation), Hostile i ich tura, dosłowne treści czarów i ulepszeń. Strefy narożne są od 4.12.2026 jak na mapach Season 2: gracz 1 w prawym dolnym rogu, gracz 2 w lewym górnym (oba silniki, podgląd 2D/3D, szkice).
+
+**Testy:** `cd rules; npm test` – 110 (w tym 10 nowych: Combat Art, osłona, Sweep czaru, okno kości przy Dodge, Dash, Recovery Check, wybory w sekwencji, szablon w reakcji, przygotowanie gry, fazy). `npx tsc --noEmit`, `npx eslint src/components/table src/lib/table`, `npm run test:table` – czyste. Nieuruchomione: `next build`, backend (`gradlew build`), sam stół w przeglądarce.

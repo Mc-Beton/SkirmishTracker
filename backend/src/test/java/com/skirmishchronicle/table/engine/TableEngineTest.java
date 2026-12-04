@@ -347,12 +347,12 @@ class TableEngineTest {
     @Test
     void cornerDeploymentUsesNineInchQuarterCirclesInOppositeCorners() {
         deployment = GameState.Deployment.CORNER;
-        // player 1: bottom-left corner, player 2: top-right corner; the whole base inside 9"
-        run(0, new Command.Deploy("a1", new Vec(3, 33), 270));
-        assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(0, new Command.Deploy("a2", new Vec(7, 30), 270)));
-        assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(0, new Command.Deploy("a2", new Vec(33, 3), 270)));
+        // player 1: bottom-right corner, player 2: top-left corner; the whole base inside 9"
+        run(0, new Command.Deploy("a1", new Vec(33, 33), 270));
+        assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(0, new Command.Deploy("a2", new Vec(29, 30), 270)));
         assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(0, new Command.Deploy("a2", new Vec(3, 3), 270)));
-        run(1, new Command.Deploy("b1", new Vec(33, 3), 90));
+        assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(0, new Command.Deploy("a2", new Vec(3, 33), 270)));
+        run(1, new Command.Deploy("b1", new Vec(3, 3), 90));
         // a standard belt spot far from the corner is outside
         assertEquals("TABLE_OUTSIDE_DEPLOYMENT", code(1, new Command.Deploy("b2", new Vec(18, 3), 90)));
     }

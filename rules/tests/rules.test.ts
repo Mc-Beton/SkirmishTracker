@@ -2,8 +2,8 @@ import { buildMap, checkPlacements, KITS, MAPS } from '../../frontend/src/lib/el
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_POINTS, defaultTerrain, deploySpot, FACTIONS, profilesOf, randomParty } from '../../frontend/src/lib/eld/content.ts';
-import { areaOf, areaVictims, artOptions, attackOptions, confront, formationArm, gap, immuneTo, moraleOf, isTargetless, NO_MODS, planAttack, pointTarget, resolveAction, UNARMED_INDEX, weaponAt } from '../../frontend/src/lib/eld/combat.ts';
-import { apply, checkMove, decide, deployDepthFor, emptyState, reactCheck, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
+import { areaOf, areaVictims, artOptions, attackOptions, bestArt, confront, formationArm, gap, immuneTo, moraleOf, isTargetless, planAttack, reactiveTemplate, pointTarget, resolveAction, UNARMED_INDEX, weaponAt } from '../../frontend/src/lib/eld/combat.ts';
+import { apply, canStartGame, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
 import { engagers, sight } from '../../frontend/src/lib/eld/los.ts';
 import { baseRadius, heightProfile, inShallowWater, checkPath, checkPlacement, circleHitsPolygon, edgeDistance, facingTo, moveCost, pointInPolygon, rect, segmentDistance, onShelf, shelfHidden, shelfPlacement, surfaceAt } from '../../frontend/src/lib/eld/geometry.ts';
 import { limitIn, PARTY_FACTIONS, partyPoints, partyProblems, recruitPool } from '../../frontend/src/lib/eld/party.ts';
@@ -13,6 +13,14 @@ import { SPELL_INDEX, spellsOf, spellWeapons } from '../../frontend/src/lib/eld/
 import { effectiveStats, hasSkill, hasTrait, modelStats, profileOf, weaponNumbers } from '../../frontend/src/lib/eld/stats.ts';
 import type { Command, GameEvent, Model, Side, TableState, TerrainPiece } from '../../frontend/src/lib/eld/types.ts';
 import { isCharacter, upgradesCost, withUpgrades } from '../../frontend/src/lib/eld/upgrades.ts';
+
+/** No modifiers and no Combat Art (the table's own NO_MODS leaves the Art to the highest level). */
+const NO_MODS = { hit: 0, stk: 0, pw: 0, art: 'none' };
+
+/** The older deployment tests: the sides and the order are settled, and either side may deploy (no turns). */
+function freeDeploy(s: TableState): void {
+  s.prep = { stage: 'deploy', winner: 0, rolls: [10, 10], morale: [0, 0], took: 'order', sideSet: true, firstSet: true, mode: 'party', done: [false, false] };
+}
 
 function table(terrain: TerrainPiece[] = defaultTerrain(), quest: string | null = null): TableState {
   const s = emptyState('test');
@@ -24,10 +32,17 @@ interface Opts {
   side?: Side;
   solo?: boolean;
   d20?: () => number;
+  /** Answer to the choices of a Sequence: true (default) uses the ability, false keeps it, 'wait' leaves the question open. */
+  decide?: boolean | 'wait';
+  /** 'wait': stop after the roll-off, so the test makes the choices of the preparation itself. */
+  prep?: 'wait';
 }
 
 /** Runs a command the way the server does and returns the events it produced. */
-function run(s: TableState, cmd: Command, o: Opts = {}): GameEvent[] {
+function run(s: TableState, given: Command, o: Opts = {}): GameEvent[] {
+  // The older tests were written without Combat Arts: an Attack that names none is made without one
+  // (the table itself would use the highest level – see the test of that rule).
+  const cmd: Command = (given.type === 'ACTION' || given.type === 'REACT') && given.mods?.art === undefined ? { ...given, mods: { ...given.mods, art: 'none' } } : given;
   const bodies = decide(s, cmd, { d20: o.d20 ?? (() => 10), side: o.side ?? 0, solo: o.solo ?? true });
   const out: GameEvent[] = [];
   for (const b of bodies) {
@@ -37,6 +52,24 @@ function run(s: TableState, cmd: Command, o: Opts = {}): GameEvent[] {
   }
   // The dice that wait for a player are rolled right away: the Initiative Check, the next Strategic Phase.
   if (cmd.type === 'READY' && s.initiative) out.push(...run(s, { type: 'ROLL_INITIATIVE' }, o));
+  // After the roll-off the older tests go straight into the game: the winner takes the turn order and goes first,
+  // nobody changes sides, the parties are deployed whole (models still on the shelf are put into the zone).
+  if (cmd.type === 'ROLL_INITIATIVE' && s.prep?.stage === 'choice' && o.prep !== 'wait') {
+    const all = { ...o, solo: true };
+    out.push(...run(s, { type: 'PREP_TAKE', take: 'order' }, all));
+    out.push(...run(s, { type: 'PREP_FIRST', first: s.prep.winner }, all));
+    out.push(...run(s, { type: 'PREP_SIDE', far: false, mode: 'party' }, all));
+    for (const side of [s.first, s.first === 0 ? 1 : 0] as Side[]) {
+      for (const m of s.models.filter((x) => x.side === side && onShelf(s, x) !== null)) {
+        const spot = deploySpot(s, side, m.size)!;
+        out.push(...run(s, { type: 'MOVE_MODEL', id: m.id, x: spot.x, y: spot.y }, all));
+      }
+      out.push(...run(s, { type: 'DEPLOY_DONE', side }, all));
+    }
+    out.push(...run(s, { type: 'START_GAME' }, all));
+  }
+  // A choice in the middle of a Sequence (Chain Attack, Berserker): the ability is used unless the test says otherwise.
+  if (s.activation?.decision && o.decide !== 'wait') out.push(...run(s, { type: 'DECIDE', yes: o.decide !== false }, { ...o, solo: true }));
   if (cmd.type === 'END_TURN' && s.pendingTurn) out.push(...run(s, { type: 'ROLL_STRATEGIC' }, { ...o, solo: true }));
   return out;
 }
@@ -155,7 +188,9 @@ test('deployment', () => {
   run(s, add('hel-flameshaper', 12, 3, 1), { side: 1, solo: false });
   run(s, add('the-hired-blade', 12, 20, 1, true)); // Infiltration: placed with a free move
 
-  // Before the game starts figures move freely inside their own zone.
+  // Deployment comes after the roll-off and the choices; then figures move freely inside their own zone.
+  assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 10, y: 30 })), 'NOT_YET');
+  freeDeploy(s);
   run(s, { type: 'MOVE_MODEL', id: 'a1', x: 10, y: 30 });
   assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 10, y: 25 })), 'ZONE');
   assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 10, y: 31 }, { side: 1, solo: false })), 'NOT_YOURS');
@@ -187,7 +222,7 @@ test('starting the game: ready, Initiative Check, Upkeep', () => {
   assert.equal(code(() => run(s, { type: 'ROLL_INITIATIVE' }, { side: 1, solo: false })), 'ROLLED');
   assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 16, y: 31 }, { side: 0, solo: false })), 'ROLL_FIRST');
   ev = run(s, { type: 'ROLL_INITIATIVE' }, { side: 0, solo: false, d20: () => 3 });
-  assert.deepEqual(ev.map((e) => e.type), ['INITIATIVE_ROLLED', 'GAME_STARTED', 'TURN_STARTED']);
+  assert.deepEqual(ev.map((e) => e.type), ['INITIATIVE_ROLLED', 'ROLLOFF_DONE', 'PREP_TAKEN', 'PREP_FIRST_SET', 'PREP_SIDE_SET', 'DEPLOY_FINISHED', 'DEPLOY_FINISHED', 'GAME_STARTED', 'TURN_STARTED']);
   assert.equal(s.initiative, undefined);
   // Blue 3 + M 17 = 20, Red 9 + M 14 = 23.
   assert.equal(s.first, 1);
@@ -493,7 +528,7 @@ test('attack options and what an attack needs', () => {
   assert.deepEqual(attackOptions(champ).map((o) => o.weapon.name), ['Spear', 'Sword', 'Piercing Dagger', 'Unarmed', 'Spear (thrown)']);
   assert.deepEqual(attackOptions(guard).map((o) => o.index), [0, 1, UNARMED_INDEX], 'the Shield is not an attack');
 
-  const none = { hit: 0, stk: 0, pw: 0 };
+  const none = { hit: 0, stk: 0, pw: 0, art: 'none' };
   const spear = planAttack(s, champ, guard, 0, none, { reactive: false });
   // OFF 16, −3 for the Guard's Shield (attacked from the front); Strike 2 + 1 (Armsmaster, Active Role).
   assert.deepEqual([spear.ok, spear.attrName, spear.attr, spear.stk, spear.pw], [true, 'OFF', 13, 3, 13]);
@@ -673,7 +708,7 @@ function faceOff(blue: string, red: string): TableState {
   return s;
 }
 const fight = (s: TableState, attacker: string, weapon: number, target: string, vals: number[], art = '') =>
-  resolveAction(s, model(s, attacker), 'attack', weapon, model(s, target), { ...NO_MODS, art }, {}, () => vals.shift() ?? assert.fail('ran out of dice'));
+  resolveAction(s, model(s, attacker), 'attack', weapon, model(s, target), { ...NO_MODS, art: art || 'none' }, {}, () => vals.shift() ?? assert.fail('ran out of dice'));
 
 test('attack plans apply Class abilities, weapon Traits and Combat Arts', () => {
   let s = faceOff('the-nightshade', 'sog-bushi-attendant');
@@ -872,7 +907,7 @@ test('Open Hostilities: bounties, Leader bonus, Broken Morale, Panicked rolls', 
 
 test('Awaiting Reinforcements: Obelisk scoring from round 2, ceasefire in round 1', () => {
   const s = questGame('awaiting-reinforcements');
-  assert.deepEqual(s.markers, [{ id: 'obelisk', name: 'Obelisk', x: 18, y: 18, radius: 6 }]);
+  assert.deepEqual(s.markers, [{ id: 'obelisk', name: 'Obelisk', x: 18, y: 18, radius: 7 }]);
   run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 22, free: true }); // Champion (23 pts) at the Obelisk
   run(s, { type: 'END_TURN' });
   run(s, { type: 'END_TURN' });
@@ -886,8 +921,8 @@ test('Awaiting Reinforcements: Obelisk scoring from round 2, ceasefire in round 
   run(s, { type: 'END_TURN' });
   run(s, { type: 'END_TURN' });
   assert.deepEqual(s.vp, [4, 2], 'Blue: present. Red: present + Stronger Presence');
-  // 6" is measured to the base: a model 7" from the centre of the marker still counts, one at 8" does not.
-  run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 25, free: true });
+  // Fully within 7" of the marker's edge: a base that ends 7.4" from its centre still counts, one at 8" does not.
+  run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 24.8, free: true });
   run(s, { type: 'MOVE_MODEL', id: 'b1', x: 16, y: 4, free: true });
   run(s, { type: 'MOVE_MODEL', id: 'b2', x: 18, y: 10, free: true });
   run(s, { type: 'END_TURN' });
@@ -1153,6 +1188,7 @@ test('Hit and Retreat', () => {
 
 test('Infiltration and Tactician widen the Deployment Zone', () => {
   const s = table([]); // 36" deep, 8" zones; Blue deploys at the bottom
+  freeDeploy(s);
   const depth = (id: string, side: Side = 0) => deployDepthFor(s, { side, profileId: id });
   assert.deepEqual([depth('sog-bushi-attendant'), depth('the-rangers-guild-hunter'), depth('the-hired-blade')], [8, 9, 28]);
   assert.equal(code(() => run(s, add('sog-bushi-attendant', 10, 20))), 'ZONE');
@@ -1381,7 +1417,7 @@ test('a Panicked model flees from a roof and round a wall', () => {
   run(s, { type: 'SET_STATE', id: 'a1', state: 'Panicked', on: true });
   assert.equal(model(s, 'a1').z, 3, 'it starts on the roof');
   const ev = run(s, { type: 'ACTIVATE', id: 'a1' }, dice(20));
-  assert.deepEqual(ev.map((e) => e.type), ['MODEL_ACTIVATED', 'MODEL_MOVED', 'MODEL_MOVED']);
+  assert.deepEqual(ev.map((e) => e.type).filter((x) => x !== 'PHASE_STARTED'), ['MODEL_ACTIVATED', 'MODEL_MOVED', 'MODEL_MOVED']);
   const a = model(s, 'a1');
   assert.deepEqual([a.z ?? 0, a.x], [0, 18]);
   assert.ok(a.y > 30 && a.y < 35.5, `on the ground between the house and the edge (${a.y})`);
@@ -1411,7 +1447,7 @@ test('a Panicked model that fails its Morale roll', () => {
   };
   let s = setup(29);
   let ev = run(s, { type: 'ACTIVATE', id: 'a1' }, dice(20));
-  assert.deepEqual(ev.map((e) => e.type), ['MODEL_ACTIVATED', 'MODEL_MOVED', 'MODEL_FLED', 'ACTIVATION_ENDED']);
+  assert.deepEqual(ev.map((e) => e.type).filter((x) => x !== 'PHASE_STARTED'), ['MODEL_ACTIVATED', 'MODEL_MOVED', 'MODEL_FLED', 'ACTIVATION_ENDED']);
   assert.deepEqual([model(s, 'a1').states.includes('Dead'), s.activation], [true, null]);
   assert.match(s.log.at(-1)!.text, /Bushi Attendant runs off the field – it is lost/);
 
@@ -1419,7 +1455,7 @@ test('a Panicked model that fails its Morale roll', () => {
   s = setup(20);
   run(s, { type: 'MOVE_MODEL', id: 'a1', x: 12, y: 18, free: true }); // 12" from the left edge is nearest
   ev = run(s, { type: 'ACTIVATE', id: 'a1' }, dice(20));
-  assert.deepEqual(ev.map((e) => e.type), ['MODEL_ACTIVATED', 'MODEL_MOVED']);
+  assert.deepEqual(ev.map((e) => e.type).filter((x) => x !== 'PHASE_STARTED'), ['MODEL_ACTIVATED', 'MODEL_MOVED']);
   assert.deepEqual([model(s, 'a1').x, model(s, 'a1').y, s.activation!.panic, s.activation!.moved], [2, 18, 'flee', 10]);
   assert.equal(code(() => run(s, { type: 'ACTION', action: 'attack', weapon: 0, target: 'b1' })), 'PANICKED');
   run(s, { type: 'ACTION', action: 'nothing' });
@@ -1427,7 +1463,7 @@ test('a Panicked model that fails its Morale roll', () => {
   // A passed roll changes nothing.
   s = setup(20);
   ev = run(s, { type: 'ACTIVATE', id: 'a1' }, dice(3));
-  assert.deepEqual([ev.map((e) => e.type), s.activation!.panic], [['MODEL_ACTIVATED'], undefined]);
+  assert.deepEqual([ev.map((e) => e.type).filter((x) => x !== 'PHASE_STARTED'), s.activation!.panic], [['MODEL_ACTIVATED'], undefined]);
 
   // Engaged: it stays where it is and may only Dodge.
   s = setup(20);
@@ -1685,7 +1721,7 @@ test('templates: a circular Spell aimed at a spot, a spray, Casting Aura', () =>
   // Attack roll 5 hits. a2: Damage fails. b1: 3 wounds it, Burn (1) fails. b2: its Dodge (AG 10) fails, Damage fails.
   // (The Flameshaper has Chain Attack and joins in with a Flare of its own: 20, a miss.)
   const ev = run(s, { type: 'ACTION', action: 'attack', weapon: fireball, at: { x: 18, y: 20 } }, dice(5, 10, 20, 20, 3, 20, 20, 20)); // the 10: the Flameshaper's Morale roll for Friendly Fire
-  assert.deepEqual(ev.map((e) => e.type), ['ACTION_RESOLVED']);
+  assert.deepEqual(ev.map((e) => e.type), ['DECISION_PENDING', 'DECISION_MADE', 'ACTION_RESOLVED']);
   const texts = s.log.map((l) => l.text);
   assert.ok(texts.some((t) => /^Flameweaver Noble attacks a spot on the table with Fireball: 1d20 vs INT 14/.test(t)));
   assert.ok(texts.includes('Circular L template: Flameshaper, Bushi Attendant, Clan Champion under it'));
@@ -2678,11 +2714,12 @@ test('dice window: a held Action waits for the reacting player to press Roll', (
   assert.equal(s.activation!.action, 'attack');
 });
 
-test('shelves: figures wait on the shelf, move into the zone, and Ready deploys the rest', () => {
+test('shelves: figures wait on the shelf and move into the zone', () => {
   const s = table([]);
   run(s, { type: 'DEPLOY_PARTY', side: 0, faction: 'Empire of Soga', models: ['sog-clan-champion', 'sog-bushi-attendant', 'sog-bushi-attendant'], leader: 0 });
   run(s, { type: 'DEPLOY_PARTY', side: 1, faction: 'Empire of Soga', models: ['sog-clan-champion', 'sog-bushi-attendant'], leader: 0 });
   assert.ok(s.models.every((m) => onShelf(s, m) === m.side));
+  freeDeploy(s);
   // Into the hidden quarter of the own shelf, not onto the other player's shelf, not into the middle of the table.
   run(s, { type: 'MOVE_MODEL', id: 'a2', x: 33, y: 39 });
   assert.ok(shelfHidden(s, model(s, 'a2')));
@@ -2694,7 +2731,8 @@ test('shelves: figures wait on the shelf, move into the zone, and Ready deploys 
   run(s, { type: 'UNDO_MOVE' });
   assert.equal(onShelf(s, model(s, 'a1')), 0);
   run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 32 });
-  // Ready: whatever is still on a shelf goes into its Deployment Zone.
+  // (The test helper deploys what is still on a shelf, as a player would, and starts the game.)
+  delete s.prep;
   const quest = s.quest;
   s.quest = null;
   run(s, { type: 'READY' }, dice(20, 1));
@@ -3136,4 +3174,263 @@ test('Score sheet: Victory Points are kept by round, for the Quest and for Schem
   assert.deepEqual(run(s, { type: 'SET_SCORE', side: 0, round: 1, kind: 'quest', value: 1 }), []);
   assert.equal(code(() => run(s, { type: 'SET_SCORE', side: 0, round: 6, kind: 'quest', value: 1 })), 'BAD_VALUE');
   for (const side of [0, 1] as const) assert.equal(tallyOf(s).quest[side].reduce((a, b) => a + b, 0) + tallyOf(s).scheme[side].reduce((a, b) => a + b, 0), s.vp[side]);
+});
+
+// ---- December 2026: fixes from the players' tests ----
+
+test('Combat Art: with none chosen the highest level applies; "none" turns it off; not on Spells or Chain Attacks', () => {
+  const s = melee(0.5);
+  const champ = model(s, 'a1'); // Clan Champion, Fencing IV
+  const guard = model(s, 'b1');
+  const auto = planAttack(s, champ, guard, 1, { hit: 0, stk: 0, pw: 0 }, { reactive: false });
+  assert.ok(auto.notes.includes('Fencing IV') && auto.traits.includes('Knockdown'), auto.notes.join('; '));
+  assert.equal(bestArt(champ, false), 'Fencing IV');
+  assert.equal(bestArt(champ, true), '', 'Fencing is a melee Art');
+  const off = planAttack(s, champ, guard, 1, { hit: 0, stk: 0, pw: 0, art: 'none' }, { reactive: false });
+  assert.deepEqual([off.notes.includes('Fencing IV'), off.traits.includes('Knockdown')], [false, false]);
+  const third = planAttack(s, champ, guard, 1, { hit: 0, stk: 0, pw: 0, art: 'Fencing III' }, { reactive: false });
+  assert.equal(third.stk, off.stk + 1, 'a chosen level is used as chosen');
+  assert.equal(planAttack(s, champ, guard, 1, { hit: 0, stk: 0, pw: 0 }, { reactive: false, chain: true }).traits.includes('Knockdown'), false, 'a Chain Attack is unmodified');
+});
+
+test('Cover: scenery that is taller but thinner than the target is Light Cover', () => {
+  // A 3" high pillar, 0.4" wide, right in front of the target: part of it is hidden, but a pillar is not a wall.
+  let s = duel([wall('p', 10.4, 11.6, 0.4, 0.4, 3)], [5, 11.9, 90], [11.4, 11.6]);
+  const seen = sight(s, model(s, 'a1'), model(s, 'b1'));
+  assert.deepEqual([seen.los, seen.cover], [true, -2]);
+  // The same height, but wider than the base: Heavy Cover.
+  s = duel([wall('w', 10, 10, 0.5, 4, 3)], [5, 13.2, 90], [11.1, 11.6]);
+  assert.equal(sight(s, model(s, 'a1'), model(s, 'b1')).cover, -4);
+});
+
+test('Flare has Sweep II: the others within its Reach are hit too', () => {
+  const s = table([]);
+  run(s, add('hel-flameshaper', 18, 20, 0, true));
+  run(s, add('sog-bushi-attendant', 18, 18.5, 1, true));
+  run(s, add('sog-bushi-attendant', 19.6, 21, 1, true)); // behind its shoulder, 1" away: Sweep II turns the arc to 360°
+  run(s, add('sog-bushi-attendant', 18, 30, 1, true)); // far away
+  for (const m of s.models) m.states = m.states.filter((x) => x !== 'Shrouded');
+  const plan = planAttack(s, model(s, 'a1'), model(s, 'b1'), 101, NO_MODS, { reactive: false });
+  assert.ok(plan.ok && plan.traits.includes('Sweep II'), plan.reason);
+  const vals = [5, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20];
+  const out = resolveAction(s, model(s, 'a1'), 'attack', 101, model(s, 'b1'), NO_MODS, {}, () => vals.shift() ?? 20);
+  const text = out.lines.map((l) => l.text).join(' | ');
+  assert.match(text, /Sweep II: Bushi Attendant 2 suffers a Hit/);
+  assert.doesNotMatch(text, /Bushi Attendant 3/);
+});
+
+test('dice window: a Dodge that nothing can hit is not rolled and nobody waits for it', () => {
+  const s = started(0);
+  run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 20, free: true });
+  run(s, { type: 'MOVE_MODEL', id: 'b1', x: 18, y: 18.7, facing: 180, free: true });
+  run(s, { type: 'MOVE_MODEL', id: 'b2', x: 24, y: 14, facing: 180, free: true });
+  run(s, { type: 'ACTIVATE', id: 'a1' });
+  run(s, { type: 'REACT', id: 'b2', intent: 'dodge' }, { side: 1, solo: false });
+  // The Champion attacks the Guard: the Flameshaper's Dodge has nothing to dodge.
+  const attack: Command = { type: 'ACTION', hold: true, action: 'attack', weapon: 1, target: 'b1', mods: { art: 'none' } };
+  assert.deepEqual(reactionDice(s, attack), []);
+  const out = run(s, attack, { side: 0, solo: false });
+  assert.ok(out.some((e) => e.type === 'ACTION_RESOLVED') && !out.some((e) => e.type === 'ROLL_PENDING'));
+  // Attacked itself, its Dodge is rolled and its player presses Roll.
+  const t = started(0);
+  run(t, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 20, free: true });
+  run(t, { type: 'MOVE_MODEL', id: 'b1', x: 18, y: 18.7, facing: 180, free: true });
+  run(t, { type: 'ACTIVATE', id: 'a1' });
+  run(t, { type: 'REACT', id: 'b1', intent: 'dodge' }, { side: 1, solo: false });
+  assert.deepEqual(reactionDice(t, attack), ['b1']);
+  assert.ok(run(t, attack, { side: 0, solo: false }).some((e) => e.type === 'ROLL_PENDING'));
+});
+
+test('Dash: the Red Rasetsu Runs into Reach and makes its one Strike', () => {
+  const s = table([]);
+  run(s, add('oni-red-rasetsu', 18, 30));
+  run(s, add('hel-citadel-guard', 18, 6, 1));
+  run(s, { type: 'READY' });
+  const me = s.models.find((m) => m.side === s.active)!;
+  const foe = s.models.find((m) => m.side !== s.active)!;
+  run(s, { type: 'MOVE_MODEL', id: foe.id, x: 18, y: me.side === 0 ? 20 : 16, free: true });
+  run(s, { type: 'MOVE_MODEL', id: me.id, x: 18, y: me.side === 0 ? 30 : 6, free: true });
+  run(s, { type: 'ACTIVATE', id: me.id });
+  run(s, { type: 'MOVE_MODEL', id: me.id, x: 18, y: me.side === 0 ? 21.3 : 14.7 });
+  assert.ok(s.activation!.moved > modelStats(me).spd, 'it ran');
+  run(s, { type: 'ACTION', action: 'attack', weapon: 0, target: foe.id });
+  assert.ok(s.log.some((l) => /Desecrated Relic Blade: 1d20 .*Dash: 1 Strike/.test(l.text)), s.log.slice(-6).map((l) => l.text).join(' | '));
+});
+
+test('Recovery Check: the model keeps its other States (Crippled stays)', () => {
+  const s = started(0);
+  run(s, { type: 'SET_STATE', id: 'b1', state: 'Crippled', on: true });
+  run(s, { type: 'WOUND', id: 'b1' });
+  run(s, { type: 'WOUND', id: 'b1' });
+  assert.ok(model(s, 'b1').states.includes('Incapacitated'));
+  run(s, { type: 'END_TURN' }, dice(2)); // Red's Strategic Phase: Recovery Check, T 12 – a 2 succeeds
+  assert.deepEqual([model(s, 'b1').hp, model(s, 'b1').states.includes('Crippled'), model(s, 'b1').states.includes('Weakened')], [1, true, true]);
+});
+
+test('choices in a Sequence: a Chain Attack and the Berserker roll wait for their player; the dice already rolled stay', () => {
+  // Blue: Clan Champion a1, Flameshaper a2 (Chain Attack). Red: Red Rasetsu b1 (Berserker, 6 HP).
+  const setup = (): TableState => {
+    const s = table([]);
+    run(s, add('sog-clan-champion', 18, 30));
+    run(s, add('hel-flameshaper', 14, 30));
+    run(s, add('oni-red-rasetsu', 18, 6, 1));
+    let i = 0;
+    const rolls = [20, 1];
+    run(s, { type: 'READY' }, { d20: () => rolls[i++]! });
+    assert.equal(s.active, 0);
+    run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 20, free: true });
+    run(s, { type: 'MOVE_MODEL', id: 'a2', x: 19.4, y: 19.4, free: true });
+    run(s, { type: 'MOVE_MODEL', id: 'b1', x: 18, y: 18.7, facing: 180, free: true });
+    run(s, { type: 'ACTIVATE', id: 'a1' });
+    return s;
+  };
+  // Sword: 3 Strikes (STA 2 + Armsmaster) vs OFF 16: 5, 6, 20 – two Hits. Then the question.
+  let s = setup();
+  let seen: number[] = [];
+  const feed = (...vals: number[]) => ({ d20: () => { const v = vals.shift() ?? assert.fail('ran out of dice'); seen.push(v); return v; } });
+  let ev = run(s, { type: 'ACTION', action: 'attack', weapon: 1, target: 'b1' }, { ...feed(5, 6, 20), decide: 'wait' });
+  assert.deepEqual(ev.map((e) => e.type), ['DECISION_PENDING']);
+  assert.deepEqual([s.activation!.decision!.ask.kind, s.activation!.decision!.ask.who, s.activation!.decision!.ask.side, s.activation!.decision!.dice], ['chain', 'a2', 0, [5, 6, 20]]);
+  assert.equal(code(() => run(s, { type: 'END_ACTIVATION' })), 'DECIDING');
+  assert.equal(code(() => run(s, { type: 'DECIDE', yes: true }, { side: 1, solo: false })), 'NOT_YOURS');
+  // Blue keeps the Chain Attack: no die for it. The Damage rolls (PW 13 − ARM 3 = 10): 3, 4 – two Wounds. Then Red is asked.
+  seen = [];
+  ev = run(s, { type: 'DECIDE', yes: false }, { ...feed(3, 4), side: 0, solo: false, decide: 'wait' });
+  assert.deepEqual([ev.map((e) => e.type), seen], [['DECISION_MADE', 'DECISION_PENDING'], [3, 4]], 'the Attack rolls were not rolled again');
+  assert.deepEqual([s.activation!.decision!.ask.kind, s.activation!.decision!.ask.side, s.activation!.decision!.answers], ['berserker', 1, [false]]);
+  // Red keeps its Berserker roll too: both Wounds stand, and the roll is still there this turn.
+  ev = run(s, { type: 'DECIDE', yes: false }, { ...feed(20, 20, 20, 20), side: 1, solo: false });
+  assert.equal(ev.some((e) => e.type === 'ACTION_RESOLVED'), true);
+  assert.equal(model(s, 'b1').hp, 4);
+  assert.equal((s.used.b1 ?? []).includes('Berserker'), false);
+  assert.equal(s.log.some((l) => /Chain Attack on/.test(l.text)), false);
+  assert.equal(s.activation!.decision, undefined);
+
+  // Both say yes: the Flameshaper casts its Flare (a 20 misses), the Rasetsu rolls Toughness 15 for its two Wounds: 2 and 19.
+  s = setup();
+  run(s, { type: 'ACTION', action: 'attack', weapon: 1, target: 'b1' }, dice(5, 6, 20, 20, 3, 4, 2, 19, 20, 20, 20));
+  assert.ok(s.log.some((l) => /Flameshaper: Chain Attack on Red Rasetsu/.test(l.text)));
+  assert.ok(s.log.some((l) => /Red Rasetsu: Berserker \(once per turn\), 2d20 vs T 15 – 1 Wound negated/.test(l.text)), s.log.slice(-8).map((l) => l.text).join(' | '));
+  assert.equal(model(s, 'b1').hp, 5);
+  assert.deepEqual(s.used.b1, ['Berserker']);
+});
+
+test('a template in Reaction: the activated model stays the target, the template may be shifted to catch others', () => {
+  const idx = (profile: string, name: string) => spellWeapons(profileById(profile)!).find((x) => x.weapon.name === name)!.index;
+  const fireball = idx('hel-flameweaver-noble', 'Fireball');
+  const setup = (): TableState => {
+    const s = table([]);
+    run(s, add('sog-bushi-attendant', 18, 30)); // a1: the activated model
+    run(s, add('sog-clan-champion', 14, 30)); // a2
+    run(s, add('hel-flameweaver-noble', 18, 6, 1)); // b1
+    let i = 0;
+    const rolls = [20, 1];
+    run(s, { type: 'READY' }, { d20: () => rolls[i++]! });
+    assert.equal(s.active, 0);
+    run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 20, free: true });
+    run(s, { type: 'MOVE_MODEL', id: 'a2', x: 21, y: 20, free: true }); // 3" beside it: outside a template centred on a1 (r 2.36")
+    run(s, { type: 'MOVE_MODEL', id: 'b1', x: 18, y: 10, facing: 180, free: true });
+    run(s, { type: 'ACTIVATE', id: 'a1' });
+    return s;
+  };
+  // Centred on the target: only the Bushi is under it.
+  let s = setup();
+  const noble = model(s, 'b1');
+  assert.deepEqual(reactiveTemplate(s, noble, weaponAt(noble, fireball)!, model(s, 'a1'))!.victims.map((m) => m.id), ['a1']);
+  // Shifted 1.6" towards the Champion: both are under it and the Bushi is still fully covered.
+  const both = reactiveTemplate(s, noble, weaponAt(noble, fireball)!, model(s, 'a1'), { x: 19.6, y: 20 })!;
+  assert.deepEqual([both.covers, both.victims.map((m) => m.id).sort()], [true, ['a1', 'a2']]);
+  run(s, { type: 'REACT', id: 'b1', intent: 'attack', weapon: fireball, spot: { x: 19.6, y: 20 } });
+  assert.deepEqual(s.activation!.reactions.b1!.spot, { x: 19.6, y: 20 });
+  run(s, { type: 'ACTION', action: 'nothing' }, { d20: () => 5 });
+  const texts = s.log.map((l) => l.text);
+  assert.ok(texts.some((t) => /^Circular L template: .*Bushi Attendant.*Clan Champion|^Circular L template: .*Clan Champion.*Bushi Attendant/.test(t)), texts.slice(-8).join(' | '));
+  assert.ok(texts.some((t) => /Damage on Clan Champion \(Fireball\)/.test(t)));
+  // Put where it does not cover the activated model: the Attack fails.
+  s = setup();
+  run(s, { type: 'REACT', id: 'b1', intent: 'attack', weapon: fireball, spot: { x: 21, y: 20 } });
+  run(s, { type: 'ACTION', action: 'nothing' }, { d20: () => 5 });
+  assert.ok(s.log.some((l) => /Circular L template: it does not fully cover Bushi Attendant – the Attack fails/.test(l.text)));
+  assert.equal(model(s, 'a2').hp, model(s, 'a2').maxHp);
+  // Only a circular template goes on a spot; the option is for the time before the game.
+  s = setup();
+  assert.equal(code(() => run(s, { type: 'REACT', id: 'b1', intent: 'attack', weapon: idx('hel-flameweaver-noble', 'Ignite'), spot: { x: 19, y: 20 } })), 'BAD_VALUE');
+  assert.equal(code(() => run(s, { type: 'SET_OPTION', templates: 'hidden' })), 'STARTED');
+  const fresh = table([]);
+  run(fresh, { type: 'SET_OPTION', templates: 'hidden' });
+  assert.equal(fresh.options?.templates, 'hidden');
+});
+
+test('preparing the game: Scheme, roll-off, the two choices, deployment in turns, start', () => {
+  const s = table([wall('w', 10, 12, 2, 2, 3)], 'open-hostilities');
+  run(s, { type: 'DEPLOY_PARTY', side: 0, faction: 'Empire of Soga', models: ['sog-clan-champion', 'sog-bushi-attendant'], leader: 0 });
+  run(s, { type: 'DEPLOY_PARTY', side: 1, faction: 'Helian League', models: ['hel-citadel-guard', 'hel-flameshaper'], leader: 0 });
+  // No Scheme, no Ready; no deployment before the roll-off.
+  assert.equal(code(() => run(s, { type: 'READY' }, { side: 0, solo: false })), 'SCHEME_FIRST');
+  assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 32 })), 'NOT_YET');
+  for (const side of [0, 1] as Side[]) {
+    s.schemes[side].drawn = 2;
+    s.schemes[side].kept = true;
+  }
+  run(s, { type: 'READY' }, { side: 0, solo: false });
+  // Blue 20 + M 17, Red 1 + M 14: Blue wins the roll-off. Nothing is decided yet.
+  run(s, { type: 'READY' }, { side: 1, solo: false, d20: () => 1, prep: 'wait' });
+  const ev = run(s, { type: 'ROLL_INITIATIVE' }, { side: 0, solo: false, d20: () => 20, prep: 'wait' });
+  assert.deepEqual(ev.map((e) => e.type), ['INITIATIVE_ROLLED', 'ROLLOFF_DONE']);
+  assert.deepEqual([s.phase, s.prep!.stage, s.prep!.winner], ['setup', 'choice', 0]);
+  assert.equal(code(() => run(s, { type: 'PREP_TAKE', take: 'side' }, { side: 1, solo: false })), 'NOT_YOURS');
+  assert.equal(code(() => run(s, { type: 'START_GAME' })), 'NOT_DEPLOYED');
+  // Blue takes the side of the table – the far one: the map turns half a circle, Blue stays at the bottom edge.
+  run(s, { type: 'PREP_TAKE', take: 'side' }, { side: 0, solo: false });
+  assert.equal(s.prep!.stage, 'side');
+  assert.equal(code(() => run(s, { type: 'PREP_SIDE', far: true, mode: 'alternate' }, { side: 1, solo: false })), 'NOT_YOURS');
+  const before = s.terrain[0]!.shape.map((p) => ({ ...p }));
+  run(s, { type: 'PREP_SIDE', far: true, mode: 'alternate' }, { side: 0, solo: false });
+  assert.deepEqual(s.terrain[0]!.shape, before.map((p) => ({ x: 36 - p.x, y: 36 - p.y })));
+  assert.deepEqual([s.turned, s.prep!.stage, s.prep!.mode], [true, 'first', 'alternate']);
+  // Red takes the other decision: Red is the 1st Player.
+  assert.equal(code(() => run(s, { type: 'PREP_FIRST', first: 0 }, { side: 0, solo: false })), 'NOT_YOURS');
+  run(s, { type: 'PREP_FIRST', first: 1 }, { side: 1, solo: false });
+  assert.deepEqual([s.first, s.prep!.stage, s.prep!.turn], [1, 'deploy', 1]);
+  // One model after the other, the 1st Player first.
+  assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 32 }, { side: 0, solo: false })), 'NOT_YOUR_DEPLOY');
+  run(s, { type: 'MOVE_MODEL', id: 'b1', x: 18, y: 4 }, { side: 1, solo: false });
+  assert.equal(s.prep!.turn, 0);
+  assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'b2', x: 14, y: 4 }, { side: 1, solo: false })), 'NOT_YOUR_DEPLOY');
+  run(s, { type: 'MOVE_MODEL', id: 'a1', x: 18, y: 32 }, { side: 0, solo: false });
+  run(s, { type: 'MOVE_MODEL', id: 'b2', x: 14, y: 4 }, { side: 1, solo: false });
+  assert.equal(canStartGame(s), false);
+  assert.equal(code(() => run(s, { type: 'START_GAME' }, { side: 0, solo: false })), 'NOT_DEPLOYED');
+  run(s, { type: 'MOVE_MODEL', id: 'a2', x: 14, y: 32 }, { side: 0, solo: false });
+  assert.equal(code(() => run(s, { type: 'MOVE_MODEL', id: 'a2', x: 15, y: 32 }, { side: 0, solo: false })), 'DEPLOYED', 'a placed model stays');
+  assert.equal(canStartGame(s), true);
+  const go = run(s, { type: 'START_GAME' }, { side: 0, solo: false });
+  assert.deepEqual(go.map((e) => e.type), ['GAME_STARTED', 'TURN_STARTED']);
+  assert.deepEqual([s.phase, s.active, s.round, s.prep, s.step], ['playing', 1, 1, undefined, 'strategic']);
+});
+
+test('the Phases of a turn: Strategic, Upkeep and Tactical, End; a Recovery Check may be left out', () => {
+  const s = started(0);
+  assert.equal(s.step, 'strategic');
+  assert.equal(code(() => run(s, { type: 'END_STRATEGIC' }, { side: 1, solo: false })), 'NOT_YOUR_TURN');
+  let ev = run(s, { type: 'END_STRATEGIC' });
+  assert.deepEqual([ev.map((e) => e.type), s.step, s.acted], [['PHASE_STARTED'], 'tactical', true]);
+  assert.equal(code(() => run(s, { type: 'END_STRATEGIC' })), 'NOT_NOW');
+  run(s, { type: 'ACTIVATE', id: 'a1' });
+  // The End Phase: the Activation is closed, nobody activates any more.
+  ev = run(s, { type: 'END_TACTICAL' });
+  assert.deepEqual([s.step, s.activation], ['end', null]);
+  assert.equal(code(() => run(s, { type: 'ACTIVATE', id: 'a2' })), 'END_PHASE');
+  // Red's Guard is down: its player leaves it down this turn, and rolls the next.
+  run(s, { type: 'WOUND', id: 'b1' });
+  run(s, { type: 'WOUND', id: 'b1' });
+  const pending = decide(s, { type: 'END_TURN' }, { d20: () => 2, side: 0, solo: true });
+  for (const b of pending) apply(s, { ...b, seq: s.seq + 1, ts: 0, side: 0, by: 't' } as GameEvent);
+  assert.deepEqual(s.pendingTurn!.rolls.map((r) => r.what), ['Recovery Check, T']);
+  run(s, { type: 'ROLL_STRATEGIC', skip: ['b1'] }, { d20: () => 2 });
+  assert.deepEqual([model(s, 'b1').hp, model(s, 'b1').states.includes('Incapacitated'), s.active, s.step], [0, true, 1, 'strategic']);
+  assert.ok(s.log.some((l) => l.text === 'Citadel Guard: no Recovery Check this turn'));
+  // The first Activation of a turn ends its Strategic Phase by itself.
+  ev = run(s, { type: 'ACTIVATE', id: 'b2' });
+  assert.deepEqual([ev[0]!.type, s.step], ['PHASE_STARTED', 'tactical']);
 });

@@ -35,6 +35,8 @@ export type PendingRow = {
   ready: boolean;
   /** The viewer may still change this roll: more or fewer dice, a higher or lower number. */
   adjust?: (what: "dice" | "target", delta: number) => void;
+  /** A roll its player may leave out (a Recovery Check): whether it is rolled. */
+  optional?: { on: boolean; toggle: () => void };
 };
 
 /** A declared Action that waits for the dice of both sides. */
@@ -261,6 +263,11 @@ export function DiceWindow({ compose, pending, results, names, onResultsDone, on
                 {Array.from({ length: Math.max(1, Math.min(r.dice, 12)) }, (_, k) => <Die key={k} side={r.side} />)}
                 <span className={`ml-auto text-xs ${r.ready ? "text-emerald-400" : "text-amber-400"}`}>{r.ready ? t("ready") : t("waiting")}</span>
               </div>
+              {r.optional && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={r.optional.on} onChange={r.optional.toggle} /> {t("recoveryOptional")}
+                </label>
+              )}
               {r.adjust && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {t("diceCount")} <Stepper label={t("diceCount")} onStep={(d) => r.adjust!("dice", d)} />

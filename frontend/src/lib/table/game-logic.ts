@@ -1,7 +1,7 @@
 // What the panel of a table of the game engine works out from the state: who may do what, previews of moves
 // and Attacks, templates, ranges and sight lines. Pure functions over the engine (frontend/src/lib/eld).
 
-import { AOE_POINT, areaOf, areaVictims, artOptions, attackOptions, isRanged, isTargetless, planAttack, pointTarget, weaponAt, type Area, type AttackPlan } from "@/lib/eld/combat.ts";
+import { AOE_POINT, areaOf, areaVictims, artOptions, attackOptions, isRanged, isTargetless, planAttack, pointTarget, reactiveTemplate, weaponAt, type Area, type AttackPlan } from "@/lib/eld/combat.ts";
 import { checkMove, type Actor } from "@/lib/eld/engine.ts";
 import { baseRadius, shelfHidden } from "@/lib/eld/geometry.ts";
 import { engagers, seesAllAround, sight } from "@/lib/eld/los.ts";
@@ -37,6 +37,8 @@ export type Ui = {
   target: Record<string, string>;
   /** Where a Targetless template is aimed. */
   spot: Record<string, Pt>;
+  /** Where a reacting figure puts the circular template of its Reaction: figure id -> spot. */
+  rspot: Record<string, Pt>;
   art: Record<string, string>;
   snipe: Record<string, boolean>;
   /** Knockback: the spot the target is pushed towards. */
@@ -62,7 +64,7 @@ export type Ui = {
 };
 
 export const initialUi: Ui = {
-  weapon: {}, target: {}, spot: {}, art: {}, snipe: {}, push: {}, split: {}, cast: {}, castOn: {}, ritual: {}, raise: {},
+  weapon: {}, target: {}, spot: {}, rspot: {}, art: {}, snipe: {}, push: {}, split: {}, cast: {}, castOn: {}, ritual: {}, raise: {},
   raiseDead: "", strat: {}, stratSpell: {}, mods: { hit: 0, stk: 0, pw: 0 }, luck: false, mage: false, ally: "", reactAnyway: false, moveHow: "walk", composing: false,
 };
 
@@ -73,7 +75,8 @@ export function readMods(st: TableState, ui: Ui, m?: Model, weaponIndex?: number
   const wp = m && weaponIndex !== undefined ? weaponAt(m, weaponIndex) : undefined;
   const want = m ? (ui.art[m.id] ?? "") : "";
   // A Combat Art stays chosen only while it fits the weapon (Fencing: melee, Archery: ranged).
-  const art = m && wp && artOptions(m, isRanged(wp)).some((o) => o.id === want) ? want : "";
+  // Nothing chosen: the table uses the highest level; "none" is an Attack without a Combat Art.
+  const art = want === "none" ? "none" : m && wp && artOptions(m, isRanged(wp)).some((o) => o.id === want) ? want : "";
   const snipe = !!m && !!wp && isRanged(wp) && !!ui.snipe[m.id] && hasSkill(m, "Snipe");
   const push = m && st.activation?.id === m.id ? ui.push[m.id] : undefined;
   return { hit: clamp(ui.mods.hit), stk: clamp(ui.mods.stk), pw: clamp(ui.mods.pw), art, ...(snipe ? { snipe } : {}), ...(push ? { push } : {}), ...(ui.luck ? { luck: true } : {}), ...(ui.ally ? { ally: ui.ally } : {}), ...(ui.mage ? { mage: true } : {}) };
@@ -171,7 +174,10 @@ export function attackSetup(st: TableState, ui: Ui, m: Model): AttackSetup {
   const canDash = ran && hasSkill(m, "Dash");
   const enemies = st.models.filter((e) => e.side !== m.side && !e.states.includes("Dead"));
   const options = attackOptions(m);
-  const wi = options.some((o) => o.index === ui.weapon[m.id]) ? ui.weapon[m.id]! : options[0]!.index;
+  // After a Run only Dash is left: one melee Strike. A ranged weapon picked earlier gives way to the first melee one.
+  const melee = canDash ? options.filter((o) => !isRanged(o.weapon)) : [];
+  const picked = options.some((o) => o.index === ui.weapon[m.id]) ? ui.weapon[m.id]! : options[0]!.index;
+  const wi = canDash && melee.length > 0 && !melee.some((o) => o.index === picked) ? melee[0]!.index : picked;
   const mods = readMods(st, ui, m, wi);
   const ctx = { reactive: false, idle: a.moved === 0, ran };
   const plans = new Map(enemies.map((e) => [e.id, planAttack(st, m, e, wi, mods, ctx)]));
@@ -203,6 +209,23 @@ export function preparedTemplate(st: TableState, v: Viewer, ui: Ui, selected: st
   const s = attackSetup(st, ui, m);
   if (!s.area || !s.centre || !s.plan) return null;
   return templateShape(m, s.area, s.centre, s.plan.ok);
+}
+
+/** The circular template a reacting figure of the viewer has put on a spot (chosen, or already declared). */
+export function reactionTemplate(st: TableState, v: Viewer, ui: Ui, selected: string | null): TemplateShape | null {
+  const a = st.activation;
+  const m = selected ? st.models.find((o) => o.id === selected) : undefined;
+  const active = a ? st.models.find((o) => o.id === a.id) : undefined;
+  if (!a || !m || !active || m.side === active.side || !mayControl(v, m.side) || a.action !== null) return null;
+  const declared = a.reactions[m.id];
+  if (declared && declared.intent !== "attack") return null;
+  const options = attackOptions(m);
+  const wi = declared ? declared.weapon : options.some((o) => o.index === ui.weapon[m.id]) ? ui.weapon[m.id]! : options[0]!.index;
+  const spot = declared ? declared.spot : ui.rspot[m.id];
+  const item = weaponAt(m, wi);
+  const tpl = item && spot ? reactiveTemplate(st, m, item, active, spot) : null;
+  const area = item ? areaOf(item) : null;
+  return tpl && area?.shape === "circle" ? { circle: { at: tpl.centre, r: area.r }, ok: tpl.covers } : null;
 }
 
 export type RangeRing = { id: string; radius: number; color: string; dashed?: boolean };

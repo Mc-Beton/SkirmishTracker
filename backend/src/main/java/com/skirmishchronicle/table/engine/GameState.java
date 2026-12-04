@@ -75,7 +75,7 @@ public final class GameState {
     /**
      * Deployment Zones (Core Rules 2025 and the quests): STANDARD – belts {@code deploymentDepth} deep along the
      * bottom (player 1) and top (player 2) edge; CORNER – quarter circles of {@link #CORNER_RADIUS} in the
-     * bottom-left (player 1) and top-right (player 2) corner.
+     * bottom-right (player 1) and top-left (player 2) corner.
      */
     public enum Deployment { STANDARD, CORNER }
 

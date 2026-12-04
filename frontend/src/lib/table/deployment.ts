@@ -1,7 +1,7 @@
 /**
  * Deployment Zones (same rules as the backend `GameState.Deployment`): STANDARD – belts `depth` deep along the
- * bottom (player 1) and top (player 2) edge; CORNER – quarter circles of `radius` in the bottom-left (player 1)
- * and top-right (player 2) corner.
+ * bottom (player 1) and top (player 2) edge; CORNER – quarter circles of `radius` in the bottom-right (player 1)
+ * and top-left (player 2) corner.
  */
 import type { Vec } from "./geometry.ts";
 
@@ -23,10 +23,11 @@ function quarter(corner: Vec, radius: number, fromDeg: number): Vec[] {
 export function deploymentZones(width: number, height: number, deployment: Deployment, depth = STANDARD_DEPTH,
   radius = CORNER_RADIUS): DeploymentZone[] {
   if (deployment === "CORNER") {
-    // y points down: bottom-left corner opens up-right (−90°…0°), top-right corner opens down-left (90°…180°)
+    // As on the maps of the Competitive Quests (Season 2). y points down: the bottom-right corner opens
+    // up-left (180°…270°), the top-left corner opens down-right (0°…90°).
     return [
-      { side: 0, points: quarter({ x: 0, y: height }, radius, -90) },
-      { side: 1, points: quarter({ x: width, y: 0 }, radius, 90) },
+      { side: 0, points: quarter({ x: width, y: height }, radius, 180) },
+      { side: 1, points: quarter({ x: 0, y: 0 }, radius, 0) },
     ];
   }
   return [

@@ -20,6 +20,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { boonText, concealed, mayControl } from "@/lib/table/game-logic";
 import { ActionPanel, ReactionPanel, type PanelCtx } from "./action-panels";
 import { SIDE_TEXT } from "./colors";
+import { RuleChip, RulesDialog, RuleText } from "./rules-dialog";
 
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const mini = "h-6 px-2 text-xs";
@@ -37,7 +38,7 @@ type CardProps = {
   onAttack: () => void;
 };
 
-function WeaponRow({ c, m, weapon, fillPower }: { c: PanelCtx; m: Model; weapon: Weapon; fillPower: (pw: number) => void }) {
+function WeaponRow({ c, m, weapon, fillPower, onRule }: { c: PanelCtx; m: Model; weapon: Weapon; fillPower: (pw: number) => void; onRule: (id: string) => void }) {
   const st = c.st;
   const stats = modelStats(m);
   const reactive = st.phase === "playing" && m.side !== st.active;
@@ -63,7 +64,7 @@ function WeaponRow({ c, m, weapon, fillPower }: { c: PanelCtx; m: Model; weapon:
         <span>RCH <b className="text-foreground">{/^\d+$/.test(weapon.rch) ? `${weapon.rch}″` : weapon.rch}</b></span>
         <span>STK <b className="text-foreground">{stk ?? weapon.stk}</b></span>
       </div>
-      {weapon.effect && <div className="text-xs text-muted-foreground">{weapon.effect}</div>}
+      {weapon.effect && <div className="text-xs text-muted-foreground"><RuleText text={weapon.effect} onOpen={onRule} /></div>}
     </li>
   );
 }
@@ -196,6 +197,9 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
   const st = c.st;
   const [statesOpen, setStatesOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // The rules opened from this card: the last one is shown, the ones before it are the way back.
+  const [rules, setRules] = useState<string[]>([]);
+  const openRule = (id: string) => setRules((stack) => (stack[stack.length - 1] === id ? stack : [...stack, id]));
   if (concealed(c.viewer, m)) {
     return (
       <section className="grid gap-2 rounded-xl border bg-card p-3">
@@ -219,7 +223,8 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
     if (m.side === st.active) {
       if (a?.id === m.id) panel = <ActionPanel c={c} m={m} onAttack={onAttack} />;
       else main = (
-        <Button type="button" size="sm" disabled={m.ap < 1 || !!a?.pending || !!a?.roll || !!st.pendingTurn}
+        <Button type="button" size="sm" disabled={m.ap < 1 || !!a?.pending || !!a?.roll || !!a?.decision || !!st.pendingTurn || st.step === "strategic" || st.step === "end"}
+          title={st.step === "strategic" ? t("activateAfterStrategic") : undefined}
           onClick={() => (m.states.includes("Panicked")
             // A Panicked model rolls Morale when it activates: through the dice window.
             ? c.rollGate({ title: `${m.name}: Panicked`, sub: "Morale", dice: 1, target: moraleOf(st, m).m, attr: "M", notes: moraleOf(st, m).notes }, { type: "ACTIVATE", id: m.id })
@@ -298,6 +303,17 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
       </div>
       <div className="grid grid-cols-3 gap-1">{(["sta", "spd", "arm"] as const).map((k) => stat(k, false))}</div>
       <div className="grid grid-cols-7 gap-1">{(["off", "def", "acc", "int", "ag", "t", "m"] as const).map((k) => stat(k, true))}</div>
+      {/* What the figure can do, each term a link to its rule (as on the cards of the Guild Hall). */}
+      <table className="w-full border-separate border-spacing-y-1 text-xs" aria-label={t("abilities")}>
+        <tbody>
+          {([["rowClasses", p.classes, ["class"]], ["rowTraits", p.traits, ["trait"]], ["rowSkills", p.skills, ["skill"]], ["rowArts", p.arts, ["art", "spellcraft"]], ["rowStates", m.states, ["state"]]] as const).map(([label, items, kinds]) => items.length > 0 && (
+            <tr key={label}>
+              <th scope="row" className="w-20 pr-2 text-left align-top font-normal text-muted-foreground">{t(label)}</th>
+              <td><span className="flex flex-wrap gap-1">{items.map((term) => <RuleChip key={term} term={term} kinds={[...kinds]} onOpen={openRule} />)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {mor.notes.length > 0 && <p className="text-xs text-muted-foreground">{t("moraleAt", { m: mor.m })}: {mor.notes.join(", ")}</p>}
       {soldiers > 0 && <p className="text-xs text-emerald-400">{t("soldierBonus", { n: soldiers })}</p>}
       {panel && <div className="rounded-lg border border-primary/50 bg-background p-2.5">{panel}</div>}
@@ -314,7 +330,7 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
           <span className="text-muted-foreground"> ({t("stratagemOf", { name: sideName(b.from) })}) · {boonText(b.fx)}</span>
         </p>
       ))}
-      {p.weapons.length > 0 && <ul className="grid gap-1">{p.weapons.map((wp, i) => <WeaponRow key={i} c={c} m={m} weapon={wp} fillPower={fillPower} />)}</ul>}
+      {p.weapons.length > 0 && <ul className="grid gap-1">{p.weapons.map((wp, i) => <WeaponRow key={i} c={c} m={m} weapon={wp} fillPower={fillPower} onRule={openRule} />)}</ul>}
       <SpellBox c={c} m={m} />
       {(m.upgrades?.length ?? 0) > 0 && (
         <div className="grid gap-0.5 text-xs">
@@ -352,10 +368,8 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
         </div>
       )}
       {m.treasure ? <p className="text-xs text-amber-400">◆ {t("carriesTreasure", { n: m.treasure })}</p> : null}
-      {lines("Traits", p.traits)}
-      {lines("Skills", p.skills)}
-      {lines("Arts", p.arts)}
       {lines("Stratagems", m.leader ? p.stratagems : [])}
+      <RulesDialog stack={rules} t={t} onOpen={openRule} onBack={() => setRules((stack) => stack.slice(0, -1))} onClose={() => setRules([])} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="text-muted-foreground">{t("facing", { deg: Math.round(m.facing) })}</span>
         {mine && <Button type="button" size="icon" variant="outline" className="size-7" aria-label={t("rotateLeft")} title="Q" onClick={turn(-15)}><RotateCcw aria-hidden /></Button>}

@@ -46,7 +46,7 @@ Każdy element `results[]` ma opis i opcjonalnie wartość VP oraz moment (`PER_
 
 ## Stan wdrożenia (2026-09-26)
 
-- Treści: `backend/src/main/resources/content/eldfall-core.json` – 7 scenariuszy, 27 scheme, tabele k20: Coalition of Thenion, Empire of Soga, Helian League, Sand Kingdoms, Monster Factions (= Oni Clans i Goblin Wartribes), Adventurers' Guild. Teksty to **streszczenia własnymi słowami** (PL/EN), nie przedruk podręcznika.
+- Treści: `backend/src/main/resources/content/eldfall-core.json` – 9 scenariuszy (od 4.12.2026 także Open Hostilities i Awaiting Reinforcements), 27 scheme, tabele k20: Coalition of Thenion, Empire of Soga, Helian League, Sand Kingdoms, Monster Factions (= Oni Clans i Goblin Wartribes), Adventurers' Guild. Teksty to **streszczenia własnymi słowami** (PL/EN), nie przedruk podręcznika.
 - Oni Clans i Goblin Wartribes losują z tabeli „Monster Factions” (potwierdził Filip). Frakcja bez tabeli (`schemeTable: null`) ma zablokowane losowanie (błąd SCHEME_TABLE_MISSING). Undead nie gra samodzielnie – tylko jako sojusznik Oni.
 - Mapy: pole na rysunek organizatora – do dodania.
 - API: `GET /api/content` (publiczne). Tryb szczegółowy: `/api/tournaments/{id}/matches/{mid}/game`, losowanie scheme po stronie serwera (jedno na gracza i grę, reset tylko przez organizatora), punkty tur 1–5 (scenariusz + scheme), „Zakończ grę” zgłasza sumy jako wynik.

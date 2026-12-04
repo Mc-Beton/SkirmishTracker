@@ -671,6 +671,174 @@
  ],
  "quests": [
   {
+   "code": "OPEN_HOSTILITIES",
+   "name": "Open Hostilities",
+   "deployment": {
+    "pl": "Standardowe rozstawienie: strefy 8\" przy przeciwległych krawędziach.",
+    "en": "Standard deployment: 8\" zones on opposite edges."
+   },
+   "deploymentType": "STANDARD",
+   "setup": [
+    {
+     "pl": "Brak znaczników – liczy się wyłącznie walka.",
+     "en": "No markers – only the fighting counts."
+    }
+   ],
+   "results": [
+    {
+     "text": {
+      "pl": "1 PZ za wyłączenie z walki (Incapacitated lub Dead) wroga o koszcie rekrutacji 16 lub mniej.",
+      "en": "1 VP for rendering an enemy with a Recruitment Cost of 16 or less Incapacitated or Dead."
+     },
+     "vp": 1,
+     "when": "ON_EVENT"
+    },
+    {
+     "text": {
+      "pl": "2 PZ za wroga o koszcie 17–21.",
+      "en": "2 VP for an enemy with a Recruitment Cost of 17–21."
+     },
+     "vp": 2,
+     "when": "ON_EVENT"
+    },
+    {
+     "text": {
+      "pl": "3 PZ za wroga o koszcie 22–29.",
+      "en": "3 VP for an enemy with a Recruitment Cost of 22–29."
+     },
+     "vp": 3,
+     "when": "ON_EVENT"
+    },
+    {
+     "text": {
+      "pl": "4 PZ za wroga o koszcie 30 lub więcej.",
+      "en": "4 VP for an enemy with a Recruitment Cost of 30 or more."
+     },
+     "vp": 4,
+     "when": "ON_EVENT"
+    },
+    {
+     "text": {
+      "pl": "Dodatkowy 1 PZ za wyłączenie z walki wrogiego lidera.",
+      "en": "1 VP more for rendering the enemy Leader Incapacitated or Dead."
+     },
+     "vp": 1,
+     "when": "ON_EVENT"
+    }
+   ],
+   "endConditions": [],
+   "important": [
+    {
+     "pl": "Ten sam model może dać punkty kilka razy, jeśli zostanie wyłączony z walki kilka razy. Przywołane modele nigdy nie dają PZ.",
+     "en": "The same model may score several times if it is rendered Incapacitated several times. Summoned models never grant VP."
+    }
+   ],
+   "rules": [
+    {
+     "title": {
+      "pl": "Scheme",
+      "en": "Schemes"
+     },
+     "text": {
+      "pl": "Przed testem inicjatywy każdy gracz otrzymuje 1 kartę scheme: INT lidera ≤ 13 – dobierz 2 i zatrzymaj 1; INT 14–15 – dobierz 3 i zatrzymaj 1; INT ≥ 16 – dobierz 4 i zatrzymaj 1.",
+      "en": "Before the Initiative Check each player receives 1 Scheme Card: Leader INT ≤ 13 – draw 2, keep 1; INT 14–15 – draw 3, keep 1; INT ≥ 16 – draw 4, keep 1."
+     }
+    }
+   ],
+   "classBonus": null
+  },
+  {
+   "code": "AWAITING_REINFORCEMENTS",
+   "name": "Awaiting Reinforcements",
+   "deployment": {
+    "pl": "Standardowe rozstawienie: strefy 8\" przy przeciwległych krawędziach.",
+    "en": "Standard deployment: 8\" zones on opposite edges."
+   },
+   "deploymentType": "STANDARD",
+   "setup": [
+    {
+     "pl": "Obelisk: 1 znacznik celu na środku stołu.",
+     "en": "Obelisk: 1 Objective Marker at the center of the field."
+    }
+   ],
+   "results": [
+    {
+     "text": {
+      "pl": "1 PZ na koniec rundy, jeśli masz co najmniej jeden model w zasięgu 7\" od Obelisku.",
+      "en": "1 VP at the end of the round if you have at least one model within 7\" of the Obelisk."
+     },
+     "vp": 1,
+     "when": "EACH_ROUND"
+    },
+    {
+     "text": {
+      "pl": "1 PZ na koniec rundy za Przewagę (Stronger Presence) w zasięgu 7\" od Obelisku.",
+      "en": "1 VP at the end of the round for the Stronger Presence within 7\" of the Obelisk."
+     },
+     "vp": 1,
+     "when": "EACH_ROUND"
+    },
+    {
+     "text": {
+      "pl": "1 PZ na koniec rundy, jeśli masz tam model, a przeciwnik nie ma żadnego.",
+      "en": "1 VP at the end of the round if you have a model there and your opponent has none."
+     },
+     "vp": 1,
+     "when": "EACH_ROUND"
+    }
+   ],
+   "endConditions": [],
+   "important": [
+    {
+     "pl": "Model jest w obszarze tylko wtedy, gdy cała jego podstawka jest w środku.",
+     "en": "A model is within an area only if its whole base is inside it."
+    }
+   ],
+   "rules": [
+    {
+     "title": {
+      "pl": "Scheme",
+      "en": "Schemes"
+     },
+     "text": {
+      "pl": "Przed testem inicjatywy każdy gracz otrzymuje 1 kartę scheme: INT lidera ≤ 13 – dobierz 2 i zatrzymaj 1; INT 14–15 – dobierz 3 i zatrzymaj 1; INT ≥ 16 – dobierz 4 i zatrzymaj 1.",
+      "en": "Before the Initiative Check each player receives 1 Scheme Card: Leader INT ≤ 13 – draw 2, keep 1; INT 14–15 – draw 3, keep 1; INT ≥ 16 – draw 4, keep 1."
+     }
+    },
+    {
+     "title": {
+      "pl": "Przewaga (Stronger Presence)",
+      "en": "Stronger Presence"
+     },
+     "text": {
+      "pl": "Zsumuj koszt rekrutacji żywych członków drużyny w całości w zasięgu 7\" od Obelisku (bez ulepszeń). Wyższa suma = Przewaga.",
+      "en": "Add up the Recruitment Cost of your Alive party members fully within 7\" of the Obelisk (without Upgrades). The higher total has the Stronger Presence."
+     }
+    },
+    {
+     "title": {
+      "pl": "Zawieszenie broni w 1. rundzie",
+      "en": "1st Round Ceasefire"
+     },
+     "text": {
+      "pl": "W 1. rundzie nie zdobywa się PZ. Jeśli model zaatakuje lub zrani wroga w 1. rundzie, jego drużyna dostaje karę −4 PZ (wynik może spaść poniżej 0). Przywołane modele wolno atakować bez kary, ale ich własne ataki i rany karę wywołują.",
+      "en": "No VP can be scored in round 1. If a model attacks or damages an enemy in round 1, its party receives a −4 VP penalty (the score may drop below 0). Summoned models may be targeted without the penalty, but their own Attacks and Wounds still incur it."
+     }
+    },
+    {
+     "title": {
+      "pl": "Bez utraty morale",
+      "en": "No Morale Loss"
+     },
+     "text": {
+      "pl": "W tej misji modele ignorują zasadę Broken Morale.",
+      "en": "Models ignore the Broken Morale rule during this Quest."
+     }
+    }
+   ],
+   "classBonus": null
+  },
+  {
    "code": "TREASURE_HUNT",
    "name": "Treasure Hunt",
    "deployment": {
@@ -970,8 +1138,8 @@
       "en": "1st Round Ceasefire"
      },
      "text": {
-      "pl": "W 1. rundzie nie zdobywa się PZ. Jeśli model zaatakuje lub zrani wroga w 1. rundzie, jego drużyna dostaje karę −4 PZ (wynik nie spada poniżej 0). Przywołane modele są wyjątkiem.",
-      "en": "No VP can be scored in round 1. If a model attacks or damages an enemy in round 1, its party receives a −4 VP penalty (score cannot drop below 0). Summoned models are an exception."
+      "pl": "W 1. rundzie nie zdobywa się PZ. Jeśli model zaatakuje lub zrani wroga w 1. rundzie, jego drużyna dostaje karę −4 PZ (wynik może spaść poniżej 0). Przywołane modele wolno atakować bez kary, ale ich własne ataki i rany karę wywołują.",
+      "en": "No VP can be scored in round 1. If a model attacks or damages an enemy in round 1, its party receives a −4 VP penalty (the score may drop below 0). Summoned models may be targeted without the penalty, but their own Attacks and Wounds still incur it."
      }
     }
    ],
@@ -1035,8 +1203,8 @@
       "en": "1st Round Ceasefire"
      },
      "text": {
-      "pl": "W 1. rundzie nie zdobywa się PZ. Jeśli model zaatakuje lub zrani wroga w 1. rundzie, jego drużyna dostaje karę −4 PZ (wynik nie spada poniżej 0). Przywołane modele są wyjątkiem.",
-      "en": "No VP can be scored in round 1. If a model attacks or damages an enemy in round 1, its party receives a −4 VP penalty (score cannot drop below 0). Summoned models are an exception."
+      "pl": "W 1. rundzie nie zdobywa się PZ. Jeśli model zaatakuje lub zrani wroga w 1. rundzie, jego drużyna dostaje karę −4 PZ (wynik może spaść poniżej 0). Przywołane modele wolno atakować bez kary, ale ich własne ataki i rany karę wywołują.",
+      "en": "No VP can be scored in round 1. If a model attacks or damages an enemy in round 1, its party receives a −4 VP penalty (the score may drop below 0). Summoned models may be targeted without the penalty, but their own Attacks and Wounds still incur it."
      }
     }
    ],

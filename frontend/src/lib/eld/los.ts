@@ -129,6 +129,22 @@ export function sight(state: TableState, viewer: Model, target: Model): Sight {
 
   let clear = 0;
   let coverHeight = 0; // tallest scenery near the target that hides part of it
+  // Heavy Cover takes scenery that is both taller and wider than the target; anything smaller or thinner
+  // (a pillar, a tree trunk, a low wall) is Light Cover.
+  let heavy = false;
+  const span = dist(viewer, target) || 1;
+  const px = -(target.y - viewer.y) / span;
+  const py = (target.x - viewer.x) / span;
+  const widerThanTarget = (poly: Pt[]): boolean => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of poly) {
+      const w = p.x * px + p.y * py;
+      lo = Math.min(lo, w);
+      hi = Math.max(hi, w);
+    }
+    return hi - lo >= 2 * targetR - EPS;
+  };
   for (const a of edgePoints(viewer, target)) {
     for (const b of edgePoints(target, viewer)) {
       // High line: top of the viewer to the top of the target. Low line: to the foot of the target.
@@ -143,6 +159,7 @@ export function sight(state: TableState, viewer: Model, target: Model): Sight {
         // Scenery within 1" of the target that hides at least part of it gives Cover.
         if (inside.some(([t0, t1]) => underLow(t0, t1, o.height)) && distToPolygon(target, targetR, o.shape) <= 1 + EPS) {
           coverHeight = Math.max(coverHeight, o.height);
+          if (o.height >= zB - EPS && widerThanTarget(o.shape)) heavy = true;
         }
       }
       if (!blocked) {
@@ -161,7 +178,7 @@ export function sight(state: TableState, viewer: Model, target: Model): Sight {
 
   let cover: Sight['cover'] = 0;
   const small = target.size === 'small' || target.size === 'medium' || target.size === 'large';
-  if (small && coverHeight > footB + EPS) cover = coverHeight >= zB - EPS ? -4 : -2;
+  if (small && coverHeight > footB + EPS) cover = heavy ? -4 : -2;
   if (cover === 0 && target.states.includes('Crouched')) cover = -2;
   return { los: true, reason: '', cover, forest: throughForest };
 }

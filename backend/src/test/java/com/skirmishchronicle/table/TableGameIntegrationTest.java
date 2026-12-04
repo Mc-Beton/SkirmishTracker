@@ -198,9 +198,11 @@ class TableGameIntegrationTest {
         // both ready: each player rolls their die of the Initiative Check
         cmd(a, table, "{\"type\":\"ROLL_INITIATIVE\"}");
         cmd(b, table, "{\"type\":\"ROLL_INITIATIVE\"}");
-        JsonNode playing = call(a, get("/api/tables/" + table + "/game"), null, status().isOk());
-        assertThat(playing.get("meta").get("status").asText()).isEqualTo("PLAYING");
-        assertThat(playing.get("events").toString()).contains("GAME_STARTED").contains("TURN_STARTED");
+        // the roll-off is done: its winner chooses (side of the table or turn order), then the parties are deployed
+        // in turns and START_GAME begins the game – that part is covered by the tests of the rules service
+        JsonNode prepared = call(a, get("/api/tables/" + table + "/game"), null, status().isOk());
+        assertThat(prepared.get("meta").get("status").asText()).isEqualTo("SETUP");
+        assertThat(prepared.get("events").toString()).contains("ROLLOFF_DONE");
         call(a, post("/api/tables/" + table + "/report"), null, status().isConflict());
 
         // ---- B gives up; A reports the result as an own game; the table is closed for good

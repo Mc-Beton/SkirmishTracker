@@ -200,9 +200,10 @@ export function moveCost(state: TableState, model: Model, to: Pt): number {
 /** Is a base of this size fully inside its side's Deployment Zone? Blue (0) deploys at the bottom edge. */
 export function inDeployZone(state: TableState, side: 0 | 1, size: BaseSize, y: number, depth = state.deployDepth, x?: number): boolean {
   const r = baseRadius(size);
-  // WarBracket: corner deployment – a quarter circle around the side's corner (Blue bottom-left, Red top-right).
+  // WarBracket: corner deployment – a quarter circle around the side's corner, as on the maps of the
+  // Competitive Quests (Season 2): Blue bottom-right, Red top-left.
   if (state.deploy === 'corner' && x !== undefined) {
-    const c = side === 0 ? { x: 0, y: state.height } : { x: state.width, y: 0 };
+    const c = side === 0 ? { x: state.width, y: state.height } : { x: 0, y: 0 };
     return Math.hypot(x - c.x, y - c.y) + r <= depth + EPS;
   }
   return side === 0 ? y - r >= state.height - depth - EPS : y + r <= depth + EPS;

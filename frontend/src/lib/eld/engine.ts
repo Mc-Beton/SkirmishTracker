@@ -1,5 +1,5 @@
 import { baseHeight, checkPath, checkPlacement, circleHitsPolygon, dist, distToSegment, facingTo, heightProfile, inDeployZone, ladderAt, moveCost, ngon, normDeg, onShelf, pointInPolygon, round2, SHELF, shelfPlacement, shelfSpot, surfaceAt } from './geometry.ts';
-import { areaOf, areaVictims, attackOptions, CONTACT, fallRolls, walkToward, gap, HAZE, intOf, manaBill, manaPool, moraleOf, immuneTo, isTargetless, NO_MODS, planAttack, pointTarget, quantityOf, resolveAction, soldierBonus, spellReach, weaponAt, woundOnce } from './combat.ts';
+import { areaOf, areaVictims, attackOptions, CONTACT, fallRolls, walkToward, gap, HAZE, intOf, manaBill, manaPool, moraleOf, immuneTo, isTargetless, reactiveTemplate, NeedChoice, NO_MODS, choosing, withChoices, planAttack, pointTarget, quantityOf, resolveAction, soldierBonus, spellReach, weaponAt, woundOnce } from './combat.ts';
 import { GUARD, hasUpgrade, RETINUE, upgradeChoices } from './upgrades.ts';
 import { spellsOf, type Spell } from './spells.ts';
 import { engagers, sight } from './los.ts';
@@ -12,7 +12,7 @@ import { awareness, hasBoon, hasClass, hasEnchant, hasSkill, hasTrait, modelStat
 import { stratagemFor, type Boon, type Stratagem } from './stratagems.ts';
 import { mountById } from './mounts.ts';
 import { PROFILES } from './profiles.ts';
-import type { Activation, Command, DiceResult, EventBody, GameEvent, Intent, KitUse, LogLine, PendingRoll, Marker, Model, Mods, MoveMode, Pt, ScoreKind, Side, StateName, TableState, Until , TerrainPiece } from './types.ts';
+import type { Activation, Command, DiceResult, EventBody, GameEvent, Intent, KitUse, LogLine, PendingRoll, Marker, Model, Mods, MoveMode, Prep, Pt, ScoreKind, Side, StateName, TableState, Until , TerrainPiece } from './types.ts';
 import { MAX_ROUNDS, STATES } from './types.ts';
 
 export const LIMITS = {
@@ -148,6 +148,41 @@ export type MoveCheck =
 
 const no = (code: string, message: string): MoveCheck => ({ ok: false, code, message });
 
+/** Who chooses the side of the table and who names the 1st Player: the winner of the roll-off takes one, the other player the other. */
+export const prepChooser = (prep: Prep, what: 'side' | 'order'): Side => (prep.took === what ? prep.winner : other(prep.winner));
+
+/** Models of a side that still stand on its shelf. */
+export const onShelfOf = (state: TableState, side: Side): Model[] => state.models.filter((m) => m.side === side && onShelf(state, m) !== null);
+
+/** Is everything ready for the game to begin: the sides are chosen and every model stands on the table? */
+export function canStartGame(state: TableState): boolean {
+  const p = state.prep;
+  if (state.phase !== 'setup' || !p || p.stage !== 'deploy') return false;
+  if (onShelfOf(state, 0).length + onShelfOf(state, 1).length > 0) return false;
+  return p.mode !== 'party' || (!!p.done && p.done[0] && p.done[1]);
+}
+
+/**
+ * Deployment comes after the roll-off and the choice of sides, in turn order: the 1st Player first –
+ * the whole party, or one model after the other. Null: this model may be deployed now.
+ */
+function deployProblem(state: TableState, model: Model): MoveCheck | null {
+  const p = state.prep;
+  if (!p || p.stage !== 'deploy') return no('NOT_YET', 'Deployment begins after the roll-off, once the side of the table and the turn order are chosen');
+  if (p.turn !== undefined && p.turn !== model.side) return no('NOT_YOUR_DEPLOY', `${SIDE_NAME[p.turn]} deploys now`);
+  if (p.mode === 'party' && p.done?.[model.side]) return no('DEPLOYED', `${SIDE_NAME[model.side]} has finished deploying`);
+  if (p.mode === 'alternate' && onShelf(state, model) === null) return no('DEPLOYED', `${model.name} is deployed: the models are placed one after the other`);
+  return null;
+}
+
+/** Whose turn it is to deploy, from who still has models on the shelf. */
+function nextDeployer(state: TableState, last: Side): Side {
+  const p = state.prep!;
+  if (p.mode === 'party') return p.done?.[last] && !p.done[other(last)] ? other(last) : last;
+  const foe = other(last);
+  return onShelfOf(state, foe).length > 0 ? foe : last;
+}
+
 /**
  * May `model` move to `to` right now?
  * - free: a correction, push or placement outside the normal rules; only the spot itself is checked.
@@ -162,6 +197,10 @@ export function checkMove(state: TableState, actor: Actor, model: Model, to: Pt,
     if (!free && state.phase !== 'setup') return no('ZONE', 'Figures go back on the shelf only before the game starts (or with Free move)');
     if (!free && !may(actor, model.side)) return no('NOT_YOURS', 'That model belongs to the other player');
     if (shelf !== model.side) return no('ZONE', "That is the other player's shelf");
+    if (!free && state.phase === 'setup') {
+      const wait = deployProblem(state, model);
+      if (wait) return wait;
+    }
     const bad = shelfPlacement(state, model.size, to.x, to.y, shelf, model.id);
     if (bad) return no(bad, bad === 'MODEL' ? PROBLEM_TEXT.MODEL : 'That spot is off the shelf');
     return { ok: true, mode: free ? 'free' : 'deploy', cost: round2(dist(model, to)), spent: 0, walk: 0, limit: 0, z: 0 };
@@ -177,6 +216,8 @@ export function checkMove(state: TableState, actor: Actor, model: Model, to: Pt,
   if (!may(actor, model.side)) return no('NOT_YOURS', 'That model belongs to the other player');
 
   if (state.phase === 'setup') {
+    const wait = deployProblem(state, model);
+    if (wait) return wait;
     if (!inDeployZone(state, model.side, model.size, to.y, deployDepthFor(state, model), to.x)) return no('ZONE', 'Deploy inside your Deployment Zone');
     return { ok: true, mode: 'deploy', cost: straight, spent: 0, walk: 0, limit: 0, z: zTo };
   }
@@ -378,8 +419,13 @@ function resolveEvents(state: TableState, ctx: DecideContext, action: 'attack' |
   }
   // Awaiting Reinforcements: attacking in round 1 breaks the ceasefire.
   if (state.quest === 'awaiting-reinforcements' && state.round === 1) {
-    if (action === 'attack') out.push({ type: 'QUEST_SCORED', team: active.side, delta: -4, text: 'Ceasefire broken in round 1' });
-    if (Object.values(a.reactions).some((r) => r.intent === 'attack')) out.push({ type: 'QUEST_SCORED', team: other(active.side), delta: -4, text: 'Ceasefire broken in round 1' });
+    // Summoned models may be targeted and damaged without the penalty (Season 2); what they do themselves still counts.
+    const spared = (m: Model | undefined): boolean => !m || isSummoned(m);
+    const hurt = (side: Side): boolean => res.dealt.some((d) => d.wounds > 0 && state.models.some((m) => m.id === d.by && m.side === side) && !spared(state.models.find((m) => m.id === d.to && m.side !== side)));
+    const aimed = action === 'attack' && target !== null && state.models.some((m) => m.id === target.id) && target.side !== active.side && !spared(target);
+    if (aimed || hurt(active.side)) out.push({ type: 'QUEST_SCORED', team: active.side, delta: -4, text: 'Ceasefire broken in round 1' });
+    const foe = other(active.side);
+    if ((Object.values(a.reactions).some((r) => r.intent === 'attack') && !spared(active)) || hurt(foe)) out.push({ type: 'QUEST_SCORED', team: foe, delta: -4, text: 'Ceasefire broken in round 1' });
   }
   return out;
 }
@@ -1264,7 +1310,7 @@ function schemeValue(state: TableState, seat: Side, code: string): [number, stri
   const foes = theirs.filter(standing);
   const tally = state.tally[seat];
   const zone = (m: Model, side: Side) => inDeployZone(state, side, m.size, m.y, state.deployDepth, m.x);
-  const cornerOf = (side: Side) => (side === 0 ? { x: 0, y: state.height } : { x: state.width, y: 0 });
+  const cornerOf = (side: Side) => (side === 0 ? { x: state.width, y: state.height } : { x: 0, y: 0 });
   /** The whole base is outside the side's Deployment Zone. */
   const outside = (m: Model, side: Side) =>
     state.deploy === 'corner'
@@ -1470,7 +1516,7 @@ function closeActivation(state: TableState, ctx: DecideContext): EventBody[] {
  * Regeneration, Bleeding (T roll or a Wound), Poisoned (T −6 roll or a Wound), Recovery Check for Incapacitated
  * models (T roll: regain 1 HP and become Weakened).
  */
-function strategic(state: TableState, side: Side, d20: () => number): EventBody[] {
+function strategic(state: TableState, side: Side, d20: () => number, skip: string[] = []): EventBody[] {
   const tag = side === 0 ? 'blue' : 'red';
   // This player's Stratagems end; Unconventional Tactics: its Leader rolls to be allowed a new one.
   const head: EventBody[] = [];
@@ -1550,7 +1596,9 @@ function strategic(state: TableState, side: Side, d20: () => number): EventBody[
       lines.push({ text: `${medic.name} discards First Aid: ${m.name}'s Recovery Check succeeds` });
       kits.push({ type: 'MODEL_KIT', id: medic.id, spent: [...(medic.spent ?? []), 'neu-first-aid'] });
     }
-    if (down && (medic !== undefined || roll(t, 'Recovery Check, T') || (helped() && roll(t, 'Recovery Check again (ally in Base Contact), T')))) {
+    // The Recovery Check is a "may": its player can leave the model down this turn.
+    if (down && medic === undefined && skip.includes(m.id)) lines.push({ text: `${m.name}: no Recovery Check this turn` });
+    else if (down && (medic !== undefined || roll(t, 'Recovery Check, T') || (helped() && roll(t, 'Recovery Check again (ally in Base Contact), T')))) {
       now = { hp: 1, states: now.states.filter((x) => x !== 'Incapacitated') };
       if (!immuneTo(m, 'Weakened') && !now.states.includes('Weakened')) now.states.push('Weakened');
       lines.push({ text: `${m.name} recovers: 1 HP, Weakened` });
@@ -1599,13 +1647,22 @@ export function strategicRolls(state: TableState, side: Side): PendingRoll[] {
 }
 
 /** The Strategic Phase of `next` and the start of its turn, once the turn before it has ended (`state`: after that). */
-function beginTurn(state: TableState, next: Side, round: number, d20: () => number): EventBody[] {
-  const out: EventBody[] = [...strategic(state, next, d20)];
+function beginTurn(state: TableState, next: Side, round: number, d20: () => number, skip: string[] = []): EventBody[] {
+  const out: EventBody[] = [...strategic(state, next, d20, skip)];
   out.push(...consequences(state, out));
   const then = after(state, out);
   // The Quest ends when a player starts their turn with nobody left standing.
   if (!then.models.some((m) => m.side === next && standing(m))) return [...out, ...finishEvents(then)];
   return [...out, turnStart(then, round, next)];
+}
+
+/** The deployment begins: the 1st Player first. */
+function beginDeployment(state: TableState): string {
+  const p = state.prep!;
+  p.done = [false, false];
+  p.turn = state.first;
+  if (p.mode === 'alternate' && onShelfOf(state, state.first).length === 0) p.turn = nextDeployer(state, state.first);
+  return `Deployment: ${SIDE_NAME[p.turn]} deploys first`;
 }
 
 /** Lucky Charm: one more Luck counter. */
@@ -1725,13 +1782,13 @@ export function tokenSpot(terrain: TerrainPiece[], width: number, height: number
 function roundScoring(state: TableState): EventBody[] {
   const obelisk = state.markers.find((k) => k.id === 'obelisk');
   if (state.quest !== 'awaiting-reinforcements' || !obelisk || state.round < 2) return [];
-  const near = ([0, 1] as const).map((side) => state.models.filter((m) => m.side === side && standing(m) && dist(m, obelisk) - baseRadius(m.size) - MARKER_RADIUS <= obelisk.radius + 0.06));
+  const near = ([0, 1] as const).map((side) => state.models.filter((m) => m.side === side && standing(m) && dist(m, obelisk) + baseRadius(m.size) - MARKER_RADIUS <= obelisk.radius + 0.06));
   const presence = near.map((list) => list.reduce((sum, m) => sum + (profileById(m.profileId)?.cost ?? 0), 0));
   const out: EventBody[] = [];
   for (const side of [0, 1] as const) {
     const foe = other(side);
     if (near[side]!.length === 0) continue;
-    const why = ['a model within 6"'];
+    const why = ['a model within 7"'];
     if (presence[side]! > presence[foe]!) why.push(`Stronger Presence ${presence[side]} vs ${presence[foe]} pts`);
     if (near[foe]!.length === 0) why.push('the opponent has none there');
     out.push({ type: 'QUEST_SCORED', team: side, delta: why.length, text: `Obelisk, round ${state.round}: ${why.join('; ')}` });
@@ -1775,7 +1832,94 @@ export function decide(state: TableState, cmd: Command, ctx: DecideContext): Eve
   return [...bodies, ...consequences(state, bodies)];
 }
 
+/**
+ * The reacting models whose dice a declared Action calls for: every reacting Attack, and a Dodge only when the
+ * Action can hit that model (it is the target, under the template, takes split Strikes or stands in a Sweep).
+ * A Dodge against nothing is not rolled, so its player has nothing to press Roll for.
+ */
+export function reactionDice(state: TableState, cmd: Command): string[] {
+  const a = state.activation;
+  const active = a ? state.models.find((m) => m.id === a.id) : undefined;
+  if (!a || !active || cmd.type !== 'ACTION') return [];
+  // null: the table cannot tell whom the Action reaches, so every declared Dodge counts.
+  let reach: Set<string> | null = new Set<string>();
+  if (cmd.action === 'cast' || cmd.action === 'ritual') reach = null;
+  else if (cmd.action === 'attack') {
+    try {
+      const item = weaponAt(active, Number(cmd.weapon ?? 0));
+      const target = cmd.target !== undefined ? state.models.find((m) => m.id === cmd.target) : isPt(cmd.at) ? pointTarget(active, { x: Number(cmd.at.x), y: Number(cmd.at.y) }) : undefined;
+      if (!item || !target) reach = null;
+      else {
+        const area = areaOf(item);
+        if (area) for (const v of areaVictims(state, active, area, target)) reach.add(v.id);
+        else reach.add(target.id);
+        for (const x of Array.isArray(cmd.split) ? cmd.split : []) if (typeof x?.id === 'string') reach.add(x.id);
+        const plan = planAttack(state, active, target, Number(cmd.weapon ?? 0), mods(cmd.mods), { reactive: false, idle: a.moved === 0, ran: a.moved > modelStats(active).spd + 0.005 });
+        if (plan.traits.some((t) => t.startsWith('Sweep'))) for (const o of state.models) if (o.side !== active.side && gap(active, o) <= 8) reach.add(o.id);
+      }
+    } catch {
+      reach = null;
+    }
+  }
+  // A template used in Reaction can catch the reacting player's own models as well.
+  if (reach !== null) {
+    for (const [id, r] of Object.entries(a.reactions)) {
+      const m = state.models.find((o) => o.id === id);
+      const item = m && r.intent === 'attack' ? weaponAt(m, r.weapon) : undefined;
+      const tpl = m && item ? reactiveTemplate(state, m, item, r.at ? { ...active, x: r.at.x, y: r.at.y } : active, r.spot) : null;
+      for (const v of tpl?.victims ?? []) reach.add(v.id);
+    }
+  }
+  return Object.entries(a.reactions)
+    .filter(([id, r]) => r.intent === 'attack' || (r.intent === 'dodge' && (reach === null || reach.has(id))))
+    .map(([id]) => id);
+}
+
+/** The spot a reacting model puts its template on: only a circular template can be shifted off the activated model. */
+function templateSpot(state: TableState, m: Model, weapon: number, spot: unknown): Pt {
+  const item = weaponAt(m, weapon);
+  const area = item ? areaOf(item) : null;
+  const p = isPt(spot) && area && area.shape === 'circle' ? spot : fail('BAD_VALUE', 'Only a circular template can be put on a spot of the table');
+  return { x: round2(num(p.x, 0, state.width, 'x')), y: round2(num(p.y, 0, state.height, 'y')) };
+}
+
+/**
+ * Resolves an Action for good. The dice are kept on a tape: when the Sequence stops at a player's choice
+ * (NeedChoice), the event carries the tape and the answers so far, and DECIDE resolves the same command again
+ * from them – what was rolled before the question stays as it was.
+ */
+function settle(state: TableState, cmd: Command, ctx: DecideContext, prior?: { dice: number[]; answers: boolean[] }): EventBody[] {
+  const tape = [...(prior?.dice ?? [])];
+  const answers = [...(prior?.answers ?? [])];
+  let i = 0;
+  const d20 = (): number => {
+    if (i < tape.length) return tape[i++]!;
+    const v = ctx.d20();
+    tape.push(v);
+    i++;
+    return v;
+  };
+  try {
+    return withChoices(answers, () => decideCore(state, cmd, { ...ctx, d20 }));
+  } catch (e) {
+    if (!(e instanceof NeedChoice)) throw e;
+    return [{ type: 'DECISION_PENDING', cmd, dice: tape.slice(0, i), answers, from: ctx.side, ask: e.ask, lines: e.lines }];
+  }
+}
+
 function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventBody[] {
+  // A choice in the middle of a Sequence: nothing else happens until its player has answered.
+  const asked = state.activation?.decision;
+  if (asked && !choosing()) {
+    if (cmd.type === 'DECIDE') {
+      if (!may(ctx, asked.ask.side)) fail('NOT_YOURS', `That is ${SIDE_NAME[asked.ask.side]}'s choice`);
+      const made: EventBody = { type: 'DECISION_MADE', seat: asked.ask.side, yes: cmd.yes === true, kind: asked.ask.kind, who: asked.ask.who };
+      return [made, ...settle(after(state, [made]), asked.cmd, { ...ctx, side: asked.from }, { dice: asked.dice, answers: [...asked.answers, cmd.yes === true] })];
+    }
+    if (cmd.type !== 'ROLL') fail('DECIDING', `${SIDE_NAME[asked.ask.side]} has a choice to make first`);
+  } else if (cmd.type === 'DECIDE') fail('NO_CHOICE', 'No choice is waiting');
+  // An Action that is resolved now goes through `settle`, so it can stop at a choice.
+  if (((cmd.type === 'ACTION' && cmd.hold !== true) || cmd.type === 'PROTECT') && !choosing()) return settle(state, cmd, ctx);
   if (state.activation?.pending && cmd.type !== 'PROTECT' && cmd.type !== 'ROLL') fail('PENDING', 'An Attack has been declared: the Reactive Player decides about Protector first');
   if (state.phase === 'finished' && cmd.type !== 'ROLL' && cmd.type !== 'REVEAL_SCHEME' && cmd.type !== 'ADD_VP') fail('GAME_OVER', 'The game is over');
   // Dice window: a declared Action waits until every side that rolls has pressed Roll.
@@ -1799,7 +1943,7 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
     // Checked (and rolled) as usual; the result is only kept when nobody else has dice to roll.
     const result = decideCore(state, plain, ctx);
     const foe = other(state.active);
-    const theirs = !ctx.solo && a !== null && Object.entries(a.reactions).some(([id, r]) => r.intent !== 'other' && state.models.some((m) => m.id === id && m.side === foe && !isOut(m)));
+    const theirs = !ctx.solo && a !== null && reactionDice(state, plain).some((id) => state.models.some((m) => m.id === id && m.side === foe && !isOut(m)));
     const pendingTaunt = !ctx.solo && a !== null && tauntReactions(state).length > 0;
     if (!theirs && !pendingTaunt) return result;
     const made = tauntReactions(state);
@@ -1811,7 +1955,8 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
     const r = a.reactions[m.id] ?? fail('NO_REACTION', `${m.name} has not reacted`);
     if (!may(ctx, m.side)) fail('NOT_YOURS', 'That model belongs to the other player');
     if (a.action !== null) fail('TOO_LATE', 'The dice have been rolled');
-    return [{ type: 'REACTION_ADJUSTED', id: m.id, hit: int(cmd.hit ?? r.mods.hit, -20, 20, 'Modifier'), stk: int(cmd.stk ?? r.mods.stk, -10, 10, 'Modifier') }];
+    const spot = cmd.spot === undefined ? {} : { spot: cmd.spot === null ? null : templateSpot(state, m, r.weapon, cmd.spot) };
+    return [{ type: 'REACTION_ADJUSTED', id: m.id, hit: int(cmd.hit ?? r.mods.hit, -20, 20, 'Modifier'), stk: int(cmd.stk ?? r.mods.stk, -10, 10, 'Modifier'), ...spot }];
   }
   if (cmd.type === 'UNDO_MOVE') {
     const last = state.lastMove ?? fail('NO_UNDO', 'There is no Movement to take back (dice were rolled, someone reacted, or nothing was moved)');
@@ -1984,18 +2129,12 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
         if (ready[s]) continue;
         if (!state.models.some((m) => m.side === s)) fail('NO_MODELS', `${SIDE_NAME[s]} has no figures on the table yet`);
         if (state.quest && !state.schemes[s].kept) fail('SCHEME_FIRST', `${SIDE_NAME[s]} has to draw and keep a Scheme first`);
-        // Figures still on the shelf are put into the Deployment Zone.
-        for (const m of state.models.filter((x) => x.side === s && onShelf(state, x) !== null)) {
-          const now = after(state, out);
-          const spot = deploySpot(now, s, m.size) ?? fail('NO_ROOM', `There is no room in the Deployment Zone for ${m.name} – deploy it by hand or remove it`);
-          const to = { x: round2(spot.x), y: round2(spot.y) };
-          out.push({ type: 'MODEL_MOVED', id: m.id, from: { x: m.x, y: m.y }, to, facing: m.facing, dist: round2(dist(m, to)), cost: 0, mode: 'deploy' });
-        }
         ready[s] = true;
         out.push({ type: 'PLAYER_READY', seat: s });
       }
       if (!(ready[0] && ready[1])) return out;
-      // Both are ready: the Initiative Check waits for each player to roll their die.
+      // Both are ready (their Schemes are kept): the roll-off waits for each player to roll their die.
+      if (state.prep) return out;
       out.push({ type: 'INITIATIVE_PENDING' });
       return out;
     }
@@ -2018,11 +2157,52 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       const bonus: [number, number] = [dt(0), dt(1)];
       const total = (s: Side): number => rolls[s] + morale[s] + bonus[s];
       for (let i = 0; i < 50 && total(0) === total(1); i++) rolls = [ctx.d20(), ctx.d20()];
-      const first: Side = total(0) >= total(1) ? 0 : 1;
-      out.push({ type: 'GAME_STARTED', rolls, morale, first, ...(bonus[0] + bonus[1] > 0 ? { bonus } : {}) });
+      const winner: Side = total(0) >= total(1) ? 0 : 1;
+      // The winner takes one decision (the side of the table, or the turn order); the other player takes the other.
+      out.push({ type: 'ROLLOFF_DONE', rolls, morale, winner, ...(bonus[0] + bonus[1] > 0 ? { bonus } : {}) });
+      return out;
+    }
+    case 'PREP_TAKE': {
+      const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
+      if (state.phase !== 'setup' || p.stage !== 'choice') fail('NOT_NOW', 'That choice has been made');
+      if (!may(ctx, p.winner)) fail('NOT_YOURS', `${SIDE_NAME[p.winner]} won the roll-off and chooses first`);
+      if (cmd.take !== 'side' && cmd.take !== 'order') fail('BAD_VALUE', 'Choose the side of the table or the turn order');
+      return [{ type: 'PREP_TAKEN', seat: p.winner, take: cmd.take }];
+    }
+    case 'PREP_SIDE': {
+      const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
+      if (state.phase !== 'setup' || p.stage !== 'side') fail('NOT_NOW', 'The side of the table is not being chosen now');
+      const who = prepChooser(p, 'side');
+      if (!may(ctx, who)) fail('NOT_YOURS', `${SIDE_NAME[who]} chooses the side of the table`);
+      if (cmd.mode !== 'party' && cmd.mode !== 'alternate') fail('BAD_VALUE', 'Deploy whole parties or one model after the other');
+      const far = cmd.far === true;
+      return [...(far ? [{ type: 'MAP_TURNED' } as EventBody] : []), { type: 'PREP_SIDE_SET', seat: who, far, mode: cmd.mode }];
+    }
+    case 'PREP_FIRST': {
+      const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
+      if (state.phase !== 'setup' || p.stage !== 'first') fail('NOT_NOW', 'The turn order is not being chosen now');
+      const who = prepChooser(p, 'order');
+      if (!may(ctx, who)) fail('NOT_YOURS', `${SIDE_NAME[who]} chooses the turn order`);
+      return [{ type: 'PREP_FIRST_SET', seat: who, first: side01(cmd.first) }];
+    }
+    case 'DEPLOY_DONE': {
+      const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
+      if (state.phase !== 'setup' || p.stage !== 'deploy' || p.mode !== 'party') fail('NOT_NOW', 'Nothing to finish');
+      const side = ctx.solo ? (cmd.side !== undefined ? side01(cmd.side) : (p.turn ?? state.first)) : ctx.side;
+      if (p.turn !== side) fail('NOT_YOUR_DEPLOY', `${SIDE_NAME[p.turn ?? state.first]} deploys now`);
+      if (p.done?.[side]) fail('DEPLOYED', `${SIDE_NAME[side]} has finished deploying`);
+      const left = onShelfOf(state, side);
+      if (left.length > 0) fail('ON_SHELF', `${left.length} of ${SIDE_NAME[side]}'s models ${left.length === 1 ? 'is' : 'are'} still on the shelf`);
+      return [{ type: 'DEPLOY_FINISHED', seat: side }];
+    }
+    case 'START_GAME': {
+      const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
+      if (state.phase !== 'setup') fail('STARTED', 'The game has already started');
+      if (!canStartGame(state)) fail('NOT_DEPLOYED', 'The game begins when every model stands on the table');
+      const out: EventBody[] = [{ type: 'GAME_STARTED', rolls: p.rolls, morale: p.morale, first: state.first, ...(p.bonus ? { bonus: p.bonus } : {}) }];
       // The first Strategic Phase of the player who begins: Lucky Charm.
-      for (const m of state.models) if (m.side === first && hasUpgrade(m, 'sog-lucky-charm')) out.push(luckEvent(m));
-      out.push(turnStart(state, 1, first));
+      for (const m of state.models) if (m.side === state.first && hasUpgrade(m, 'sog-lucky-charm')) out.push(luckEvent(m));
+      out.push(turnStart(state, 1, state.first));
       return out;
     }
     case 'ACTIVATE': {
@@ -2033,10 +2213,11 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       if (isOut(m)) fail('CANNOT_ACT', `${m.name} is out of action`);
       if (m.ap < 1) fail('NO_AP', `${m.name} has no Activation Points left`);
       if (state.pendingTurn) fail('ROLL_FIRST', `The turn has ended: ${SIDE_NAME[state.pendingTurn.side]} rolls the dice of its Strategic Phase`);
-      if (state.endPhase) fail('END_PHASE', 'A Ranger has made its End Phase Movement: no more Activations this turn');
+      if (state.endPhase || state.step === 'end') fail('END_PHASE', 'The End Phase has begun: no more Activations this turn');
       // Activating a model closes the Activation Sequence that was still open.
       const panic = panicRoll(state, m, ctx.d20);
-      const closing = closeActivation(state, ctx);
+      // The first Activation of the turn ends the Strategic Phase: Upkeep, then the Tactical Phase.
+      const closing: EventBody[] = [...(state.step === 'strategic' ? [{ type: 'PHASE_STARTED', step: 'tactical' } as EventBody] : []), ...closeActivation(state, ctx)];
       if (!panic || panic.successes) return [...closing, { type: 'MODEL_ACTIVATED', id: m.id, ...(panic ? { panic } : {}) }];
       const then = after(state, closing);
       const run = flight(then, then.models.find((x) => x.id === m.id) ?? m);
@@ -2089,8 +2270,9 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       const charmed = charm !== undefined && charm.successes === 0;
       const final: Intent = lost ? 'dodge' : charmed ? 'other' : intent;
       const keep = !lost && !charmed;
+      const spot = intent === 'attack' && cmd.spot !== undefined ? templateSpot(state, m, weapon, cmd.spot) : undefined;
       return [
-        { type: 'MODEL_REACTED', id: m.id, intent: final, weapon: keep ? weapon : 0, mods: keep ? mods(cmd.mods) : { ...NO_MODS }, ...(panic ? { panic } : {}), ...(forced ? { forced } : {}), ...(at && keep ? { at } : {}), ...(charm ? { charm, charmLevel } : {}) },
+        { type: 'MODEL_REACTED', id: m.id, intent: final, weapon: keep ? weapon : 0, mods: keep ? mods(cmd.mods) : { ...NO_MODS }, ...(panic ? { panic } : {}), ...(forced ? { forced } : {}), ...(at && keep ? { at } : {}), ...(spot && keep ? { spot } : {}), ...(charm ? { charm, charmLevel } : {}) },
         ...(impede && keep ? [impede] : []),
       ];
     }
@@ -2438,7 +2620,31 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
     case 'ROLL_STRATEGIC': {
       const p = state.pendingTurn ?? fail('NO_ROLL', 'No Strategic Phase is waiting for its dice');
       if (!may(ctx, p.side)) fail('NOT_YOURS', `${SIDE_NAME[p.side]} rolls the dice of its Strategic Phase`);
-      return beginTurn(state, p.side, p.round, ctx.d20);
+      // A Recovery Check is a "may": its player can leave a model down.
+      const skip = (Array.isArray(cmd.skip) ? cmd.skip : []).filter((id): id is string => typeof id === 'string').slice(0, 40);
+      return beginTurn(state, p.side, p.round, ctx.d20, skip);
+    }
+    case 'END_STRATEGIC': {
+      if (state.phase !== 'playing') fail('NOT_STARTED', 'The game has not started yet');
+      if (!may(ctx, state.active)) fail('NOT_YOUR_TURN', `It is ${SIDE_NAME[state.active]}'s turn`);
+      if (state.pendingTurn) fail('ROLL_FIRST', `${SIDE_NAME[state.pendingTurn.side]} rolls the dice of its Strategic Phase first`);
+      if (state.step !== 'strategic') fail('NOT_NOW', 'The Strategic Phase is over');
+      return [{ type: 'PHASE_STARTED', step: 'tactical' }];
+    }
+    case 'END_TACTICAL': {
+      if (state.phase !== 'playing') fail('NOT_STARTED', 'The game has not started yet');
+      if (!may(ctx, state.active)) fail('NOT_YOUR_TURN', `It is ${SIDE_NAME[state.active]}'s turn`);
+      if (state.pendingTurn) fail('ROLL_FIRST', `${SIDE_NAME[state.pendingTurn.side]} rolls the dice of its Strategic Phase first`);
+      if (state.step === 'end') fail('NOT_NOW', 'The End Phase has begun');
+      const out: EventBody[] = [...closeActivation(state, ctx)];
+      if (!state.activation) out.push(...engagement(state));
+      out.push({ type: 'PHASE_STARTED', step: 'end' });
+      return out;
+    }
+    case 'SET_OPTION': {
+      if (state.phase !== 'setup') fail('STARTED', 'The game has already started');
+      if (cmd.templates !== 'shown' && cmd.templates !== 'hidden') fail('BAD_VALUE', 'Unknown option');
+      return [{ type: 'OPTION_SET', templates: cmd.templates }];
     }
     case 'CONCEDE': {
       const side = ctx.solo && cmd.side !== undefined ? side01(cmd.side) : ctx.side;
@@ -2656,8 +2862,11 @@ function applyCore(state: TableState, ev: GameEvent): void {
       const a = state.activation;
       // Follow-Up: who had this model Engaged before its Dodge move.
       const holders = a && ev.mode === 'react' ? engagers(state, m) : [];
+      const fromShelf = onShelf(state, m) !== null;
       m.x = ev.to.x;
       m.y = ev.to.y;
+      // Deploying one model after the other: a model put on the table passes the turn.
+      if (ev.mode === 'deploy' && state.prep?.stage === 'deploy' && state.prep.mode === 'alternate' && fromShelf && onShelf(state, m) === null) state.prep.turn = nextDeployer(state, m.side);
       m.facing = ev.facing;
       if (ev.z !== undefined) {
         if (ev.z > 0) m.z = ev.z;
@@ -2666,7 +2875,10 @@ function applyCore(state: TableState, ev: GameEvent): void {
       const cost = ev.cost ?? ev.dist;
       if (ev.bonus) {
         (state.bonus ??= {})[m.id] = round2((state.bonus[m.id] ?? 0) + cost);
-        if (ev.bonus === 'ranger') state.endPhase = true;
+        if (ev.bonus === 'ranger') {
+          state.endPhase = true;
+          if (state.step) state.step = 'end';
+        }
         else if (state.surge && !state.surge.ids.includes(m.id)) state.surge.ids.push(m.id);
       }
       if (a && ev.mode === 'follow' && a.follow?.[m.id]) a.follow[m.id]!.moved = round2(a.follow[m.id]!.moved + cost);
@@ -2813,14 +3025,75 @@ function applyCore(state: TableState, ev: GameEvent): void {
       state.pendingTurn = { side: ev.seat, round: ev.round, rolls: ev.rolls };
       log('turn', `${SIDE_NAME[ev.seat]}'s Strategic Phase: ${ev.rolls.length} ${ev.rolls.length === 1 ? 'roll waits' : 'rolls wait'} for its player`);
       break;
+    case 'ROLLOFF_DONE': {
+      delete state.initiative;
+      state.prep = { stage: 'choice', winner: ev.winner, rolls: ev.rolls, morale: ev.morale, ...(ev.bonus ? { bonus: ev.bonus } : {}) };
+      for (const s of [0, 1] as const) log('dice', `${SIDE_NAME[s]}: roll-off, 1d20 + M ${ev.morale[s]}${ev.bonus?.[s] ? ` + ${ev.bonus[s]} (Double Time)` : ''} = ${ev.rolls[s] + ev.morale[s] + (ev.bonus?.[s] ?? 0)}`, { dice: [ev.rolls[s]], target: null, successes: null, crits: 0, label: 'Initiative' });
+      const sums = ([0, 1] as const).map((s) => `${SIDE_NAME[s]} ${ev.rolls[s]}+${ev.morale[s]}${ev.bonus?.[s] ? `+${ev.bonus[s]} (Double Time)` : ''}=${ev.rolls[s] + ev.morale[s] + (ev.bonus?.[s] ?? 0)}`).join(', ');
+      log('turn', `Roll-off: ${sums} – ${SIDE_NAME[ev.winner]} wins and chooses: the side of the table, or the turn order`);
+      break;
+    }
+    case 'PREP_TAKEN':
+      if (!state.prep) break;
+      state.prep.took = ev.take;
+      state.prep.stage = ev.take === 'side' ? 'side' : 'first';
+      log('turn', `${SIDE_NAME[ev.seat]} takes the choice of the ${ev.take === 'side' ? 'side of the table' : 'turn order'}; ${SIDE_NAME[other(ev.seat)]} will choose the ${ev.take === 'side' ? 'turn order' : 'side of the table'}`);
+      break;
+    case 'MAP_TURNED': {
+      // Half a circle about the middle of the table. Blue keeps the bottom edge: the map turns under the players.
+      const flip = (q: Pt): Pt => ({ x: round2(state.width - q.x), y: round2(state.height - q.y) });
+      for (const t of state.terrain) {
+        t.shape = t.shape.map(flip);
+        if (t.ladders) t.ladders = t.ladders.map(flip);
+        if (t.model) t.model = { ...t.model, ...flip(t.model), turn: (t.model.turn + 180) % 360 };
+      }
+      for (const k of state.markers) Object.assign(k, flip(k));
+      state.turned = !state.turned;
+      break;
+    }
+    case 'PREP_SIDE_SET':
+      if (!state.prep) break;
+      state.prep.sideSet = true;
+      state.prep.mode = ev.mode;
+      log('turn', `${SIDE_NAME[ev.seat]} ${ev.far ? "takes the opposite side of the table (the map is turned)" : 'keeps its side of the table'}; the parties are deployed ${ev.mode === 'party' ? 'whole, one after the other' : 'one model at a time, in turns'}`);
+      state.prep.stage = state.prep.firstSet ? 'deploy' : 'first';
+      if (state.prep.stage === 'deploy') log('turn', beginDeployment(state));
+      break;
+    case 'PREP_FIRST_SET':
+      if (!state.prep) break;
+      state.prep.firstSet = true;
+      state.first = ev.first;
+      log('turn', `${SIDE_NAME[ev.seat]} decides: ${SIDE_NAME[ev.first]} is the 1st Player – deploys first and takes the first turn`);
+      state.prep.stage = state.prep.sideSet ? 'deploy' : 'side';
+      if (state.prep.stage === 'deploy') log('turn', beginDeployment(state));
+      break;
+    case 'DEPLOY_FINISHED':
+      if (!state.prep) break;
+      state.prep.done = [state.prep.done?.[0] ?? false, state.prep.done?.[1] ?? false];
+      state.prep.done[ev.seat] = true;
+      state.prep.turn = nextDeployer(state, ev.seat);
+      log('turn', `${SIDE_NAME[ev.seat]} has deployed its party${state.prep.done[0] && state.prep.done[1] ? ' – the game can begin' : ` – ${SIDE_NAME[other(ev.seat)]} deploys`}`);
+      break;
+    case 'PHASE_STARTED':
+      state.step = ev.step;
+      if (ev.step === 'tactical') {
+        state.acted = true;
+        log('turn', `Upkeep: Activation Points are handed out – ${SIDE_NAME[state.active]}'s Tactical Phase`);
+      } else if (ev.step === 'end') {
+        state.endPhase = true;
+        log('turn', `${SIDE_NAME[state.active]}'s End Phase`);
+      }
+      break;
     case 'GAME_STARTED': {
       delete state.initiative;
+      const had = state.prep !== undefined;
+      delete state.prep;
       state.phase = 'playing';
       state.first = ev.first;
       state.partySize = [state.models.filter((m) => m.side === 0 && !isSummoned(m)).length, state.models.filter((m) => m.side === 1 && !isSummoned(m)).length];
       const line = ([0, 1] as const).map((s) => `${SIDE_NAME[s]} ${ev.rolls[s]}+${ev.morale[s]}${ev.bonus?.[s] ? `+${ev.bonus[s]} (Double Time)` : ''}=${ev.rolls[s] + ev.morale[s] + (ev.bonus?.[s] ?? 0)}`).join(', ');
-      for (const s of [0, 1] as const) log('dice', `${SIDE_NAME[s]}: Initiative Check, 1d20 + M ${ev.morale[s]}${ev.bonus?.[s] ? ` + ${ev.bonus[s]} (Double Time)` : ''} = ${ev.rolls[s] + ev.morale[s] + (ev.bonus?.[s] ?? 0)}`, { dice: [ev.rolls[s]], target: null, successes: null, crits: 0, label: 'Initiative' });
-      log('turn', `Initiative Check: ${line} – ${SIDE_NAME[ev.first]} goes first`);
+      if (!had) for (const s of [0, 1] as const) log('dice', `${SIDE_NAME[s]}: Initiative Check, 1d20 + M ${ev.morale[s]}${ev.bonus?.[s] ? ` + ${ev.bonus[s]} (Double Time)` : ''} = ${ev.rolls[s] + ev.morale[s] + (ev.bonus?.[s] ?? 0)}`, { dice: [ev.rolls[s]], target: null, successes: null, crits: 0, label: 'Initiative' });
+      log('turn', had ? `The game begins – ${SIDE_NAME[ev.first]} is the 1st Player` : `Initiative Check: ${line} – ${SIDE_NAME[ev.first]} goes first`);
       break;
     }
     case 'TURN_STARTED':
@@ -2829,6 +3102,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
       state.activation = null;
       state.used = {};
       state.acted = false;
+      state.step = 'strategic';
       delete state.pendingTurn;
       delete state.bonus;
       delete state.endPhase;
@@ -2862,7 +3136,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
       m.ap = Math.max(0, m.ap - 1);
       const intent = ev.intent ?? 'other';
       const weapon = ev.weapon ?? 0;
-      state.activation.reactions[m.id] = { moved: 0, intent, weapon, mods: ev.mods ?? { ...NO_MODS }, ...(ev.at ? { at: ev.at } : {}), ...(ev.charm && ev.charm.successes === 0 && ev.charmLevel === 2 ? { drawn: true } : {}) };
+      state.activation.reactions[m.id] = { moved: 0, intent, weapon, mods: ev.mods ?? { ...NO_MODS }, ...(ev.at ? { at: ev.at } : {}), ...(ev.spot ? { spot: ev.spot } : {}), ...(ev.charm && ev.charm.successes === 0 && ev.charmLevel === 2 ? { drawn: true } : {}) };
       if (ev.forced && state.activation.seen && intent !== 'dodge' && !state.activation.seen.includes(m.id)) state.activation.seen.push(m.id);
       if (intent === 'attack' && state.schemes[m.side].attacked === false) state.schemes[m.side].attacked = true;
       const what = intent === 'attack' ? `an Attack (${weaponAt(m, weapon)?.name ?? 'weapon'})` : intent === 'dodge' ? 'a Dodge' : 'a Reaction';
@@ -2891,7 +3165,10 @@ function applyCore(state: TableState, ev: GameEvent): void {
         if (last.bonus.moved) state.bonus = last.bonus.moved;
         else delete state.bonus;
         if (last.bonus.endPhase) state.endPhase = true;
-        else delete state.endPhase;
+        else {
+          delete state.endPhase;
+          if (state.step === 'end') state.step = 'tactical';
+        }
         if (state.surge && last.bonus.surge) state.surge.ids = last.bonus.surge;
       }
       if (last.moved) state.schemes[m.side].moved = last.moved;
@@ -2914,10 +3191,29 @@ function applyCore(state: TableState, ev: GameEvent): void {
       const r = state.activation?.reactions[ev.id];
       const m = find(ev.id);
       if (!r || !m) break;
+      const moved = ev.spot !== undefined;
+      if (ev.spot === null) delete r.spot;
+      else if (ev.spot) r.spot = ev.spot;
+      const same = r.mods.hit === ev.hit && r.mods.stk === ev.stk;
       r.mods = { ...r.mods, hit: ev.hit, stk: ev.stk };
-      log('turn', `${m.name}'s Reaction: attribute ${ev.hit >= 0 ? '+' : ''}${ev.hit}, Strike ${ev.stk >= 0 ? '+' : ''}${ev.stk}`);
+      if (moved) log('turn', `${m.name} moves the template of its Reaction`);
+      if (!same || !moved) log('turn', `${m.name}'s Reaction: attribute ${ev.hit >= 0 ? '+' : ''}${ev.hit}, Strike ${ev.stk >= 0 ? '+' : ''}${ev.stk}`);
       break;
     }
+    case 'OPTION_SET':
+      state.options = { ...state.options, ...(ev.templates ? { templates: ev.templates } : {}) };
+      if (ev.templates) log('info', ev.templates === 'hidden' ? 'Templates are hidden while aiming: a template is shown once its spot is confirmed' : 'Templates are shown while aiming');
+      break;
+    case 'DECISION_PENDING':
+      if (state.activation) {
+        delete state.activation.roll;
+        state.activation.decision = { cmd: ev.cmd, dice: [...ev.dice], answers: [...ev.answers], from: ev.from, ask: ev.ask, lines: ev.lines };
+      }
+      log('turn', `${SIDE_NAME[ev.ask.side]} decides: ${ev.ask.text}`);
+      break;
+    case 'DECISION_MADE':
+      if (state.activation) delete state.activation.decision;
+      break;
     case 'ROLL_CANCELLED':
       if (state.activation) delete state.activation.roll;
       log('turn', 'The Action is called back');
@@ -3194,6 +3490,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
     }
     case 'TURN_ENDED':
       state.activation = null;
+      delete state.step;
       for (const m of state.models) {
         m.ap = 0;
         // States that last "until the end of the turn".

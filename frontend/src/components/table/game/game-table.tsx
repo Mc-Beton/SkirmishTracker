@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Box, Dices, Eye, Flag, Hand, Layers, MapPin, MousePointer2, Ruler, Send, SquareDashed, Target, Trash2, Undo2, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, Dices, Eye, Flag, Hand, Layers, MapPin, MousePointer2, PanelLeft, PanelRight, Ruler, Send, SquareDashed, Target, Trash2, Undo2, UserPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,21 +19,22 @@ import { QuestView } from "@/components/game/quest-view";
 import { TableSharing } from "@/components/table/table-sharing";
 import { api, ApiError } from "@/lib/api";
 import { useGameContent } from "@/lib/content";
-import { AOE_POINT, areaOf, attackOptions, fallRolls, planAttack, weaponAt } from "@/lib/eld/combat.ts";
-import { checkMove, leaderMorale, moveRolls, summonSpotProblem, tallyOf, ZONES } from "@/lib/eld/engine.ts";
+import { AOE_POINT, areaOf, attackOptions, fallRolls, planAttack, reactiveTemplate, weaponAt } from "@/lib/eld/combat.ts";
+import { canStartGame, checkMove, leaderMorale, moveRolls, reactionDice, summonSpotProblem, tallyOf, ZONES } from "@/lib/eld/engine.ts";
 import { baseRadius, normDeg } from "@/lib/eld/geometry.ts";
 import { profileById } from "@/lib/eld/profiles.ts";
 import { questByCode } from "@/lib/eld/quests.ts";
 import { modelStats } from "@/lib/eld/stats.ts";
 import { MAX_ROUNDS, type Command, type GameEvent, type Model, type Side, type TableState } from "@/lib/eld/types.ts";
 import {
-  attackSetup, canRetreat, concealed, initialUi, masked, mayControl, preparedTemplate, previewMove, rangeRings, readMods, sightLines,
+  attackSetup, canRetreat, concealed, initialUi, masked, mayControl, preparedTemplate, previewMove, reactionTemplate, rangeRings, readMods, sightLines,
   templateShape, withNames, type TemplateShape, type Ui, type Viewer,
 } from "@/lib/table/game-logic";
 import { useGame } from "@/lib/table/use-game";
 import { keepView3dSettings, presetOf, readView3dSettings, VIEW3D_PRESETS, type View3dSettings } from "@/lib/table/view3d-settings";
 import type { Aim, PanelCtx, RollGate } from "./action-panels";
 import { SIDE_TEXT } from "./colors";
+import { PhaseTrack, PrepPanel } from "./prep-panel";
 import { DiceChips, DiceWindow, type ComposeSpec, type PendingRow, type PendingSpec, type ResultRow, type ResultsSpec } from "./dice-window";
 import { GameBoard, type BoardMode, type GameBoardProps } from "./game-board";
 import { ModelCard } from "./model-card";
@@ -58,8 +59,16 @@ const ROLLED = ["ACTION_RESOLVED", "EFFECT", "TAUNTED", "MODEL_REACTED", "MODEL_
 /** How long an announcement (the game begins, whose turn it is) stays on the table. */
 const BANNER_MS = 3200;
 /** What is announced across the table. */
-type Banner = { kind: "start" } | { kind: "turn"; side: Side; round: number; first: boolean };
+type Banner =
+  | { kind: "start" }
+  | { kind: "turn"; side: Side; round: number; first: boolean }
+  | { kind: "prep"; what: "rolloff" | "deploy" | "turned"; side: Side }
+  | { kind: "prep"; what: "choice"; side: Side; take: "side" | "order" }
+  | { kind: "phase"; step: "upkeep" | "end"; side: Side };
 const FRESH_MS = 15000;
+const PANELS_KEY = "wb.table.panels";
+/** A tucked-away panel leaves this much of itself at the edge of the screen: the strip the pointer goes to. */
+const PANEL_EDGE = "0.875rem";
 const ZONE_R = 120 / 25.4 / 2;
 
 export function GameTable({ tableId }: { tableId: string }) {
@@ -72,6 +81,8 @@ export function GameTable({ tableId }: { tableId: string }) {
   const [tool, setTool] = useState<Tool>("select");
   const [aim, setAimState] = useState<Aim>(null);
   const [aimShape, setAimShape] = useState<TemplateShape | null>(null);
+  const [skipRecovery, setSkipRecovery] = useState<string[]>([]);
+  const [spotAsk, setSpotAsk] = useState<{ aim: NonNullable<Aim>; at: { x: number; y: number } } | null>(null);
   const [freeMove, setFreeMove] = useState(false);
   const [showLos, setShowLos] = useState(false);
   const [showAwareness, setShowAwareness] = useState(false);
@@ -86,6 +97,26 @@ export function GameTable({ tableId }: { tableId: string }) {
     } catch {
       return null;
     }
+  });
+  // The side panels can tuck themselves away to leave the table the whole width: they slide in over its edge
+  // when the pointer comes to them (or something in them has the focus). Per panel, kept in the browser.
+  const [autoHide, setAutoHide] = useState<{ left: boolean; right: boolean }>(() => {
+    try {
+      const kept = typeof window === "undefined" ? null : window.localStorage.getItem(PANELS_KEY);
+      const v = kept ? (JSON.parse(kept) as { left?: unknown; right?: unknown }) : null;
+      return { left: v?.left === true, right: v?.right === true };
+    } catch {
+      return { left: false, right: false };
+    }
+  });
+  const togglePanel = (which: "left" | "right") => setAutoHide((now) => {
+    const next = { ...now, [which]: !now[which] };
+    try {
+      window.localStorage.setItem(PANELS_KEY, JSON.stringify(next));
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+    return next;
   });
   // How the 3D picture is drawn (models, shadows, surroundings): asked with the view, kept when the player says so.
   const [settings, setSettings] = useState<View3dSettings>(() => readView3dSettings() ?? VIEW3D_PRESETS.medium);
@@ -159,6 +190,13 @@ export function GameTable({ tableId }: { tableId: string }) {
     if (Date.now() - ev.ts < FRESH_MS) {
       if (ev.type === "INITIATIVE_PENDING") setBanner({ kind: "start" });
       if (ev.type === "GAME_STARTED") startedAt.current = ev.seq;
+      // Preparing the game: who won the roll-off, what was chosen, who deploys first.
+      if (ev.type === "ROLLOFF_DONE") setBanner({ kind: "prep", what: "rolloff", side: ev.winner });
+      if (ev.type === "PREP_TAKEN") setBanner({ kind: "prep", what: "choice", side: ev.seat, take: ev.take });
+      if ((ev.type === "PREP_SIDE_SET" || ev.type === "PREP_FIRST_SET") && state.prep?.stage === "deploy") setBanner({ kind: "prep", what: "deploy", side: state.prep.turn ?? state.first });
+      else if (ev.type === "PREP_SIDE_SET" && ev.far) setBanner({ kind: "prep", what: "turned", side: ev.seat });
+      // The Phases of a turn.
+      if (ev.type === "PHASE_STARTED" && ev.step !== "strategic") setBanner({ kind: "phase", step: ev.step === "tactical" ? "upkeep" : "end", side: state.active });
       if (ev.type === "TURN_STARTED") {
         setConfirmEnd(false);
         setBanner({ kind: "turn", side: ev.active, round: ev.round, first: startedAt.current >= 0 && ev.seq - startedAt.current <= 6 });
@@ -345,9 +383,11 @@ export function GameTable({ tableId }: { tableId: string }) {
     const rows: PendingRow[] = [
       { who: activated.name, what: mine?.ok ? `Attack: ${mine.weapon?.name ?? "weapon"}` : `Action: ${cmd?.action ?? "?"}`, dice: mine?.ok ? mine.stk : 1, target: mine?.ok ? mine.attr : null, side: activated.side, ready: true },
     ];
+    // A Dodge that nothing can hit is not rolled: it gets no line here.
+    const rolling = new Set(reactionDice(st, r.cmd));
     for (const [id, x] of Object.entries(a.reactions)) {
       const o = st.models.find((q) => q.id === id);
-      if (!o || x.intent === "other") continue;
+      if (!o || x.intent === "other" || !rolling.has(id)) continue;
       const own = viewer.canAct && r.wait.includes(o.side) && (viewer.solo || viewer.side === o.side);
       const adjust = own
         ? (what: "dice" | "target", d: number) => send({ type: "REACT_MODS", id: o.id, hit: x.mods.hit + (what === "target" ? d : 0), stk: x.mods.stk + (what === "dice" ? d : 0) })
@@ -387,16 +427,23 @@ export function GameTable({ tableId }: { tableId: string }) {
     const p = st.pendingTurn;
     pending = {
       title: t("strategicOf", { name: sideName(p.side) }),
-      rows: p.rolls.map((r) => ({ who: nm(r.who), what: r.what, dice: 1, target: r.target, side: p.side, ready: false })),
+      // A Recovery Check is a "may": its player ticks whether the model tries to get up this turn.
+      rows: p.rolls.map((r) => ({ who: nm(r.who), what: r.what, dice: 1, target: r.target, side: p.side, ready: false,
+        ...(r.what.startsWith("Recovery Check") && viewer.canAct && (viewer.solo || viewer.side === p.side)
+          ? { optional: { on: !skipRecovery.includes(r.id), toggle: () => setSkipRecovery((list) => (list.includes(r.id) ? list.filter((x) => x !== r.id) : [...list, r.id])) } } : {}) })),
       canRoll: viewer.canAct && (viewer.solo || viewer.side === p.side),
       canCancel: false,
-      onRoll: () => send({ type: "ROLL_STRATEGIC" }),
+      onRoll: () => { send({ type: "ROLL_STRATEGIC", ...(skipRecovery.length ? { skip: skipRecovery } : {}) }); setSkipRecovery([]); },
       onCancel: () => undefined,
     };
   }
   // AP the Active Player has not used: ending the turn asks first.
   const unusedAp = st.models.filter((m) => m.side === st.active && !m.states.includes("Dead") && !m.states.includes("Incapacitated")).reduce((n, m) => n + m.ap, 0);
-  const endTurn = () => (unusedAp > 0 ? setConfirmEnd(true) : send({ type: "END_TURN" }));
+  // With the Phases tracked, the question about unused AP comes when the Tactical Phase is ended.
+  const endTurn = () => (unusedAp > 0 && !st.step ? setConfirmEnd(true) : send({ type: "END_TURN" }));
+  const endTactical = () => (unusedAp > 0 ? setConfirmEnd(true) : send({ type: "END_TACTICAL" }));
+  // Ready takes a kept Scheme (the Quest has them): for the seats this viewer plays.
+  const needScheme = !!st.quest && ([0, 1] as const).some((x) => mayControl(viewer, x) && !st.ready[x] && !st.schemes[x].kept);
   // Whose roll a line is. Most lines start with the model that rolls ("Citadel Guard attacks …", "Helrin: Dodge …");
   // Damage is rolled by the other side ("Damage on Helrin (…)"). Two models of one name on both sides: nobody's.
   const sideOfLine = (text: string): 0 | 1 | undefined => {
@@ -425,7 +472,9 @@ export function GameTable({ tableId }: { tableId: string }) {
   const mode: BoardMode = aim ? "aim" : tool === "measure" ? "measure" : tool === "token" ? "token" : "select";
   const howOf = (id: string): "climb" | "jump" | undefined => (ui.moveHow !== "walk" && a?.id === id && !freeMove ? ui.moveHow : undefined);
   const visibleCurrent = current && !concealed(viewer, current) ? current : undefined;
-  const template = aim ? aimShape : preparedTemplate(st, viewer, ui, selected);
+  const template = aim ? aimShape : (preparedTemplate(st, viewer, ui, selected) ?? reactionTemplate(st, viewer, ui, selected));
+  // Table option: templates stay hidden while aiming; the spot is confirmed first, then the template is shown.
+  const hiddenTemplates = st.options?.templates === "hidden";
 
   const onAimMove = (x: number, y: number): void => {
     if (!aim) return;
@@ -444,13 +493,32 @@ export function GameTable({ tableId }: { tableId: string }) {
       setAimShape({ circle: { at: { x, y }, r: 0.3 }, ok: true });
       return;
     }
+    if (hiddenTemplates) {
+      setAimShape(null);
+      return;
+    }
+    if (aim.kind === "rspot") {
+      const me = st.models.find((o) => o.id === aim.id);
+      const item = me ? weaponAt(me, ui.weapon[me.id] ?? attackOptions(me)[0]!.index) : undefined;
+      const tpl = me && item && activated ? reactiveTemplate(st, me, item, activated, { x, y }) : null;
+      const round = item ? areaOf(item) : null;
+      if (tpl && round?.shape === "circle") setAimShape({ circle: { at: tpl.centre, r: round.r }, ok: tpl.covers });
+      return;
+    }
     const wp = activated ? weaponAt(activated, ui.weapon[activated.id] ?? attackOptions(activated)[0]!.index) : undefined;
     const area = wp ? areaOf(wp) : null;
     if (activated && area) setAimShape(templateShape(activated, area, { x, y }, true));
   };
   const onAim = (x: number, y: number): void => {
     if (!aim) return;
-    const at = { x, y };
+    // Hidden templates: the click only proposes the spot; the template appears once it is confirmed.
+    if (hiddenTemplates && (aim.kind === "spot" || aim.kind === "rspot")) {
+      setSpotAsk({ aim, at: { x, y } });
+      return;
+    }
+    placeAim(aim, { x, y });
+  };
+  const placeAim = (aim: NonNullable<Aim>, at: { x: number; y: number }): void => {
     if (aim.kind === "summon") {
       const caster = st.models.find((o) => o.id === aim.caster);
       const card = profileById(aim.profile);
@@ -461,7 +529,8 @@ export function GameTable({ tableId }: { tableId: string }) {
     } else if (aim.kind === "zone") send({ type: "ACTION", hold: true, action: "cast", spell: aim.spell, at, ...(ui.mage ? { mods: { mage: true } } : {}) });
     else if (aim.kind === "push") {
       if (a) setUi((u) => ({ ...u, push: { ...u.push, [a.id]: at } }));
-    } else if (a) setUi((u) => ({ ...u, spot: { ...u.spot, [a.id]: at }, target: { ...u.target, [a.id]: AOE_POINT } }));
+    } else if (aim.kind === "rspot") setUi((u) => ({ ...u, rspot: { ...u.rspot, [aim.id]: at } }));
+    else if (a) setUi((u) => ({ ...u, spot: { ...u.spot, [a.id]: at }, target: { ...u.target, [a.id]: AOE_POINT } }));
     setAim(null);
   };
 
@@ -490,8 +559,8 @@ export function GameTable({ tableId }: { tableId: string }) {
     : mode === "token" ? t("hintToken")
     : freeMove ? t("hintFree")
     : waitingSeat ? t("hintWaitingSeat")
-    : setup ? (([0, 1] as const).some((x) => mayControl(viewer, x) && !st.schemes[x].kept) ? t("hintSetupSchemes") : t("hintSetup"))
-    : playing ? (a ? (a.action === null ? (myTurn ? t("hintMove") : t("hintReact")) : t("hintResolved")) : myTurn ? t("hintSelect") : t("hintWaitActive"))
+    : setup ? (st.prep?.stage === "deploy" ? t("prepDeployHint") : needScheme ? t("prepSchemeHint") : t("prepReadyHint"))
+    : playing ? (a ? (a.action === null ? (myTurn ? t("hintMove") : t("hintReact")) : t("hintResolved")) : myTurn ? (st.step === "strategic" ? t("hintStrategic") : st.step === "end" ? t("hintEndPhase") : t("hintSelect")) : t("hintWaitActive"))
     : t("hintOver");
 
   let status: React.ReactNode = null;
@@ -631,6 +700,16 @@ export function GameTable({ tableId }: { tableId: string }) {
               <UserPlus aria-hidden /> {tt("hud.invite")}
             </Button>
           )}
+          <span className="flex gap-1">
+            <Button size="icon" variant={autoHide.left ? "default" : "ghost"} className="size-9" aria-pressed={autoHide.left}
+              title={tt(autoHide.left ? "hud.panelLeftPinned" : "hud.panelLeftAuto")} aria-label={tt(autoHide.left ? "hud.panelLeftPinned" : "hud.panelLeftAuto")} onClick={() => togglePanel("left")}>
+              <PanelLeft aria-hidden />
+            </Button>
+            <Button size="icon" variant={autoHide.right ? "default" : "ghost"} className="size-9" aria-pressed={autoHide.right}
+              title={tt(autoHide.right ? "hud.panelRightPinned" : "hud.panelRightAuto")} aria-label={tt(autoHide.right ? "hud.panelRightPinned" : "hud.panelRightAuto")} onClick={() => togglePanel("right")}>
+              <PanelRight aria-hidden />
+            </Button>
+          </span>
           {viewer.canAct && !finished && !waitingSeat && !viewer.solo && (
             confirmConcede ? (
               <span className="flex gap-1">
@@ -643,8 +722,8 @@ export function GameTable({ tableId }: { tableId: string }) {
           )}
         </header>
 
-        <div className="flex min-h-0 flex-1">
-          <aside className="flex w-72 shrink-0 flex-col border-r bg-card">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden" style={{ paddingLeft: autoHide.left ? PANEL_EDGE : undefined, paddingRight: autoHide.right ? PANEL_EDGE : undefined }}>
+          <aside className={`flex w-72 shrink-0 flex-col border-r bg-card ${autoHide.left ? "absolute inset-y-0 left-0 z-[45] -translate-x-[calc(100%-0.875rem)] shadow-2xl transition-transform duration-200 hover:translate-x-0 focus-within:translate-x-0 motion-reduce:transition-none" : ""}`}>
             <div className="grid min-h-0 flex-1 content-start gap-4 overflow-auto p-3">
               <Roster c={c} selected={selected} onSelect={select} sideName={sideName} />
             </div>
@@ -728,14 +807,60 @@ export function GameTable({ tableId }: { tableId: string }) {
                 ? <GameBoard3D {...boardProps} settings={settings} onSwitch2d={() => chooseView("2D")} onSettings={() => setConfiguring(true)} />
                 : <GameBoard {...boardProps} />}
               <DiceWindow names={[sideName(0), sideName(1)]} compose={compose} pending={pending} results={shownResults} onResultsDone={release} onResultsClose={closeResults} />
+              {setup && !waitingSeat && <PrepPanel st={st} viewer={viewer} t={t} sideName={sideName} send={send} />}
+              {spotAsk && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/40 p-4" role="dialog" aria-modal="true" aria-label={t("confirmSpotTitle")}>
+                  <div className="grid w-full max-w-sm gap-3 rounded-2xl border-2 border-primary bg-card p-5 shadow-2xl">
+                    <h3 className="font-display text-lg font-bold">{t("confirmSpotTitle")}</h3>
+                    <p className="text-sm text-muted-foreground">{t("confirmSpotText")}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" onClick={() => { placeAim(spotAsk.aim, spotAsk.at); setSpotAsk(null); }}>{t("confirmSpotYes")}</Button>
+                      <Button type="button" variant="outline" onClick={() => setSpotAsk(null)}>{t("confirmSpotNo")}</Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {a?.decision && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/60 p-4" role="dialog" aria-modal="true" aria-label={t("decisionTitle", { name: sideName(a.decision.ask.side) })}>
+                  <div className="grid w-full max-w-lg gap-3 rounded-2xl border-2 bg-card p-5 shadow-2xl" style={{ borderColor: SIDE_TEXT[a.decision.ask.side] }}>
+                    <h3 className="font-display text-lg font-bold" style={{ color: SIDE_TEXT[a.decision.ask.side] }}>{t("decisionTitle", { name: sideName(a.decision.ask.side) })}</h3>
+                    <p className="text-sm">{a.decision.ask.text}</p>
+                    {a.decision.lines.length > 0 && (
+                      <details className="text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">{t("decisionSoFar")}</summary>
+                        <ul className="mt-1 grid max-h-40 gap-1 overflow-y-auto">
+                          {a.decision.lines.map((l, i) => <li key={i}>{l.text} {l.dice && l.dice.dice.length > 0 && <DiceChips dice={l.dice} />}</li>)}
+                        </ul>
+                      </details>
+                    )}
+                    {viewer.canAct && mayControl(viewer, a.decision.ask.side) ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" onClick={() => send({ type: "DECIDE", yes: true })}>{t("decisionUse")}</Button>
+                        <Button type="button" variant="outline" onClick={() => send({ type: "DECIDE", yes: false })}>{t("decisionKeep")}</Button>
+                      </div>
+                    ) : <p className="text-sm text-muted-foreground">{t("decisionWaiting", { name: sideName(a.decision.ask.side) })}</p>}
+                  </div>
+                </div>
+              )}
               {banner && (
                 <div className="pointer-events-none absolute inset-x-0 top-[38%] z-40 flex justify-center px-4" role="status" aria-live="polite">
                   <div className="rounded-2xl border-2 bg-card/95 px-10 py-5 text-center shadow-2xl" style={{ borderColor: banner.kind === "turn" ? SIDE_TEXT[banner.side] : "var(--primary)" }}>
                     <p className="font-display text-3xl font-bold" style={banner.kind === "turn" ? { color: SIDE_TEXT[banner.side] } : undefined}>
-                      {banner.kind === "start" ? t("gameBegins") : t("turnOf", { name: sideName(banner.side) })}
+                      {banner.kind === "start" ? t("gameBegins")
+                        : banner.kind === "turn" ? t("turnOf", { name: sideName(banner.side) })
+                        : banner.kind === "phase" ? t(banner.step === "upkeep" ? "phaseUpkeepTitle" : "phaseEndTitle")
+                        : banner.what === "rolloff" ? t("bannerRolloff", { name: sideName(banner.side) })
+                        : banner.what === "choice" ? t("bannerChoice", { what: t(banner.take === "side" ? "bannerChoiceSide" : "bannerChoiceOrder") })
+                        : banner.what === "turned" ? t("bannerTurned")
+                        : t("bannerDeploy")}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {banner.kind === "start" ? t("initiativeHint") : banner.first ? t("wonInitiative", { name: sideName(banner.side) }) : t("roundN", { n: banner.round })}
+                      {banner.kind === "start" ? t("initiativeHint")
+                        : banner.kind === "turn" ? `${banner.first ? t("wonInitiative", { name: sideName(banner.side) }) : t("roundN", { n: banner.round })} · ${t("phaseStrategicTitle")}`
+                        : banner.kind === "phase" ? t(banner.step === "upkeep" ? "phaseUpkeepSub" : "phaseEndSub")
+                        : banner.what === "rolloff" ? t("bannerRolloffSub")
+                        : banner.what === "deploy" ? t("bannerDeploySub", { name: sideName(banner.side) })
+                        : sideName(banner.side)}
                     </p>
                   </div>
                 </div>
@@ -743,10 +868,10 @@ export function GameTable({ tableId }: { tableId: string }) {
               {confirmEnd && playing && myTurn && (
                 <div className="absolute inset-0 z-40 flex items-center justify-center bg-background/60 p-4" role="alertdialog" aria-label={t("endTurn")}>
                   <div className="grid max-w-sm gap-3 rounded-xl border border-primary bg-card p-5 text-center text-sm shadow-2xl">
-                    <p className="font-display text-lg font-bold">{t("endTurn")}?</p>
-                    <p className="text-muted-foreground">{t("endTurnConfirm", { n: unusedAp })}</p>
+                    <p className="font-display text-lg font-bold">{st.step === "tactical" ? t("endTactical") : t("endTurn")}?</p>
+                    <p className="text-muted-foreground">{st.step === "tactical" ? t("endTacticalConfirm", { n: unusedAp }) : t("endTurnConfirm", { n: unusedAp })}</p>
                     <div className="flex justify-center gap-2">
-                      <Button onClick={() => { setConfirmEnd(false); send({ type: "END_TURN" }); }}>{t("yes")}</Button>
+                      <Button onClick={() => { setConfirmEnd(false); send({ type: st.step === "tactical" ? "END_TACTICAL" : "END_TURN" }); }}>{t("yes")}</Button>
                       <Button variant="outline" onClick={() => setConfirmEnd(false)}>{t("no")}</Button>
                     </div>
                   </div>
@@ -759,18 +884,32 @@ export function GameTable({ tableId }: { tableId: string }) {
                 <Badge key={side} variant="outline" style={{ color: SIDE_TEXT[side] }}>{sideName(side)}: {st.ready[side] ? t("ready") : t("deploying")}</Badge>
               ))}
               {setup && viewer.canAct && (
-                <Button disabled={waitingSeat || (iAmReady && !viewer.solo)} onClick={() => send({ type: "READY" })}>
-                  {viewer.solo ? t("startGame") : iAmReady ? t("readyWaiting") : t("readyButton")}
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={t("hideTemplatesHelp")}>
+                  <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={hiddenTemplates} onChange={(e) => send({ type: "SET_OPTION", templates: e.target.checked ? "hidden" : "shown" })} />
+                  {t("hideTemplates")}
+                </label>
+              )}
+              {setup && viewer.canAct && !st.prep && !st.initiative && (
+                <Button disabled={waitingSeat || (iAmReady && !viewer.solo) || needScheme} title={needScheme ? t("readyNeedsScheme") : undefined} onClick={() => send({ type: "READY" })}>
+                  {needScheme ? t("readyNeedsScheme") : iAmReady && !viewer.solo ? t("readyWaiting") : t("readyButton")}
                 </Button>
               )}
-              {playing && viewer.canAct && myTurn && a && !a.pending && !a.roll && (
+              {setup && viewer.canAct && st.prep && (
+                <Button disabled={!canStartGame(st)} title={canStartGame(st) ? undefined : t("beginGameWait")} onClick={() => send({ type: "START_GAME" })}>{t("beginGame")}</Button>
+              )}
+              {playing && <PhaseTrack step={st.pendingTurn ? undefined : st.step} upkeep={banner?.kind === "phase" && banner.step === "upkeep"} t={t} />}
+              {playing && viewer.canAct && myTurn && a && !a.pending && !a.roll && !a.decision && (
                 <Button variant="outline" onClick={() => send({ type: "END_ACTIVATION" })}>{t("endActivation")}</Button>
               )}
-              {playing && viewer.canAct && myTurn && !a?.pending && !a?.roll && !st.pendingTurn && <Button onClick={endTurn}>{t("endTurn")}</Button>}
+              {playing && viewer.canAct && myTurn && !a?.pending && !a?.roll && !a?.decision && !st.pendingTurn && (
+                st.step === "strategic" ? <Button onClick={() => send({ type: "END_STRATEGIC" })}>{t("endStrategic")}</Button>
+                  : st.step === "tactical" ? <Button onClick={endTactical}>{t("endTactical")}</Button>
+                  : <Button onClick={endTurn}>{t("endTurn")}</Button>
+              )}
             </div>
           </main>
 
-          <aside className="flex w-[372px] shrink-0 flex-col border-l bg-card">
+          <aside className={`flex w-[372px] shrink-0 flex-col border-l bg-card ${autoHide.right ? "absolute inset-y-0 right-0 z-[45] translate-x-[calc(100%-0.875rem)] shadow-2xl transition-transform duration-200 hover:translate-x-0 focus-within:translate-x-0 motion-reduce:transition-none" : ""}`}>
             <div className="flex shrink-0 border-b" role="tablist">
               {tabItems.map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={rightTab === k} onClick={() => setRightTab(k)}

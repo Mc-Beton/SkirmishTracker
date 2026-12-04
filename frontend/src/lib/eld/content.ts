@@ -72,10 +72,11 @@ export function randomParty(faction: string, points: number, rnd: () => number):
 export function deploySpot(state: TableState, side: Side, size: BaseSize): Pt | null {
   if (state.deploy === 'corner') {
     // Rings around the side's corner, nearest first.
-    const c = side === 0 ? { x: 0, y: state.height } : { x: state.width, y: 0 };
+    // Blue: bottom right (opens up and to the left); Red: top left.
+    const c = side === 0 ? { x: state.width, y: state.height } : { x: 0, y: 0 };
     for (let ring = 2; ring < state.deployDepth; ring += 1.7) {
       for (let i = 0; i <= 6; i++) {
-        const a = ((side === 0 ? -90 : 90) + 7.5 + i * 12.5) * (Math.PI / 180);
+        const a = ((side === 0 ? 180 : 0) + 7.5 + i * 12.5) * (Math.PI / 180);
         const x = Math.round((c.x + ring * Math.cos(a)) * 100) / 100;
         const y = Math.round((c.y + ring * Math.sin(a)) * 100) / 100;
         if (inDeployZone(state, side, size, y, state.deployDepth, x) && checkPlacement(state, size, x, y) === null) return { x, y };

@@ -259,6 +259,8 @@ export interface Reaction {
   at?: Pt;
   /** Charm II: it failed its INT roll and Walks towards the charming model at the end of the Sequence. */
   drawn?: boolean;
+  /** A circular template used in Reaction: where its centre is put (default: on the activated model). */
+  spot?: Pt;
 }
 
 /** The Activation Sequence in progress: one activated model, and the models reacting to it. */
@@ -295,6 +297,23 @@ export interface Activation {
   tauntUsed?: boolean;
   /** The Action is declared and waits for the dice: the sides that still have to press Roll. */
   roll?: { cmd: Command; wait: Side[]; from: Side };
+  /**
+   * The Sequence has stopped at a player's choice (a Chain Attack, the Berserker's roll). `dice` and `answers` are what
+   * has been rolled and answered so far: with the answer the same command is resolved again from them.
+   */
+  decision?: Decision;
+}
+
+/** A choice in the middle of a Sequence that waits for a player. */
+export interface Decision {
+  cmd: Command;
+  dice: number[];
+  answers: boolean[];
+  /** Who declared the Action. */
+  from: Side;
+  ask: { side: Side; kind: 'chain' | 'berserker'; who: string; target?: string; text: string };
+  /** The rolls of the Sequence up to the question. */
+  lines: { text: string; dice?: DiceResult }[];
 }
 
 export interface TableState {
@@ -303,7 +322,7 @@ export interface TableState {
   width: number;
   height: number;
   deployDepth: number;
-  /** WarBracket: 'corner' = quarter circles of `deployDepth` in the bottom-left (Blue) and top-right (Red) corner. */
+  /** WarBracket: 'corner' = quarter circles of `deployDepth` in the bottom-right (Blue) and top-left (Red) corner, as on the maps of the Competitive Quests. */
   deploy?: 'standard' | 'corner';
   terrain: TerrainPiece[];
   /** Ground picture (under /maps/), how much the ground rises and falls (looks only), the map's name. */
@@ -374,6 +393,40 @@ export interface TableState {
   /** Unconventional Tactics: this player's Leader rolls at the start of its next Strategic Phase / failed it this turn. */
   stratCheck?: Side;
   stratBlocked?: Side;
+  /** How the table is played (set before the game). */
+  options?: { templates?: 'shown' | 'hidden' };
+  /** Before the game, after the roll-off: who chooses what, who deploys. */
+  prep?: Prep;
+  /** The side that chose the side of the table took the far one: the map was turned half a circle (Blue stays at the bottom edge). */
+  turned?: boolean;
+  /** The Phase of the Active Player's turn. Absent in games begun before the Phases were tracked. */
+  step?: TurnStep;
+}
+
+/** Strategic Phase (Stratagems, the rolls of States), then the Upkeep hands out Activation Points and the Tactical Phase begins; End Phase. */
+export type TurnStep = 'strategic' | 'tactical' | 'end';
+
+/**
+ * Preparing the game (rulebook p. 36). The winner of the roll-off takes one decision – the side of the table or the
+ * turn order – and the other player takes the other one. Whoever chooses the side also says whether the parties
+ * are deployed whole or one model at a time. Then the players deploy, the 1st Player first.
+ */
+export interface Prep {
+  stage: 'choice' | 'side' | 'first' | 'deploy';
+  winner: Side;
+  rolls: [number, number];
+  morale: [number, number];
+  bonus?: [number, number];
+  /** What the winner took for itself. */
+  took?: 'side' | 'order';
+  sideSet?: boolean;
+  firstSet?: boolean;
+  /** Deploy the whole party at once, or one model after the other. */
+  mode?: 'party' | 'alternate';
+  /** Whose turn it is to deploy. */
+  turn?: Side;
+  /** 'party': the sides that have finished deploying. */
+  done?: [boolean, boolean];
 }
 
 // ---- Commands (what a player asks for) ----
@@ -393,7 +446,7 @@ export type Command =
   | { type: 'ROLL'; count: number; target?: number | null; label?: string }
   | { type: 'READY' }
   | { type: 'ACTIVATE'; id: string }
-  | { type: 'REACT'; id: string; intent?: Intent; weapon?: number; mods?: Partial<Mods>; /** The players agree the Reaction is allowed although the table does not think so. */ anyway?: boolean; /** Attack of Opportunity: at the point of the route where the activated model came into Reach. */ opportunity?: boolean }
+  | { type: 'REACT'; id: string; intent?: Intent; weapon?: number; mods?: Partial<Mods>; /** The players agree the Reaction is allowed although the table does not think so. */ anyway?: boolean; /** Attack of Opportunity: at the point of the route where the activated model came into Reach. */ opportunity?: boolean; /** A circular template: where its centre is put. The activated model has to be fully under it. */ spot?: Pt }
   | { type: 'ACTION'; /** Wait for the players to press Roll in the dice window before resolving. */ hold?: boolean; action: ActionKind; weapon?: number; target?: string; mods?: Partial<Mods>; /** Perceive and Interact: the token. */ marker?: string; /** A template aimed at a spot on the table instead of a model. */ at?: Pt; /** Cast: the Enchantment or Healing Spell and the models it is cast on. */ spell?: string; targets?: string[]; /** Raise the Undead: the Dead model and the Undead profiles summoned at it. */ dead?: string; picks?: string[]; /** Strikes split off to other targets. */ split?: { id: string; n: number }[] }
   | { type: 'SUMMON'; id: string; spell: string; at: Pt }
   | { type: 'DISMISS'; id: string }
@@ -404,8 +457,12 @@ export type Command =
   /** Dice window: press Roll for your side; the declarer may call the Action back while the other side has not rolled. */
   | { type: 'ROLL_DICE' }
   /** The reacting player changes the modifiers of a declared Reaction (until the dice are rolled). */
-  | { type: 'REACT_MODS'; id: string; hit?: number; stk?: number }
+  | { type: 'REACT_MODS'; id: string; hit?: number; stk?: number; /** Move the template of the Reaction (null: back onto the activated model). */ spot?: Pt | null }
+  /** Before the game: how the table is played. `templates` hidden: a template is only shown once its spot is confirmed. */
+  | { type: 'SET_OPTION'; templates?: 'shown' | 'hidden' }
   | { type: 'CANCEL_ROLL' }
+  /** Answer to a choice in the middle of a Sequence (Chain Attack, Berserker): use the ability now or keep it. */
+  | { type: 'DECIDE'; yes: boolean }
   /** Stealth II: re-enter the Shrouded State in the owner's Strategic Phase, out of every enemy's sight. */
   | { type: 'SHROUD'; id: string }
   | { type: 'MOUNT'; id: string }
@@ -419,8 +476,22 @@ export type Command =
   | { type: 'CONVERT_MANA'; id: string; count?: number }
   /** Roll your die of the Initiative Check (both players are ready). */
   | { type: 'ROLL_INITIATIVE' }
-  /** Roll the dice of your Strategic Phase (Bleeding, Poisoned, Recovery Checks...): your turn begins. */
-  | { type: 'ROLL_STRATEGIC' }
+  /** Roll the dice of your Strategic Phase (Bleeding, Poisoned, Recovery Checks...): your turn begins. `skip`: models whose Recovery Check is not attempted (it is a "may"). */
+  | { type: 'ROLL_STRATEGIC'; skip?: string[] }
+  /** After the roll-off, its winner: take the choice of the side of the table, or of the turn order. */
+  | { type: 'PREP_TAKE'; take: 'side' | 'order'; side?: Side }
+  /** Choose the side of the table (`far`: the opponent's present edge – the map turns) and how the parties are deployed. */
+  | { type: 'PREP_SIDE'; far: boolean; mode: 'party' | 'alternate'; side?: Side }
+  /** Choose who is the 1st Player: deploys first and takes the first turn of every round. */
+  | { type: 'PREP_FIRST'; first: Side; side?: Side }
+  /** 'party' deployment: your party stands, the other player deploys. */
+  | { type: 'DEPLOY_DONE'; side?: Side }
+  /** Every model is on the table: the game begins. */
+  | { type: 'START_GAME' }
+  /** The Active Player ends the Strategic Phase: Upkeep, then the Tactical Phase. */
+  | { type: 'END_STRATEGIC' }
+  /** The Active Player ends the Tactical Phase: the End Phase (a Ranger's Movement, then End turn). */
+  | { type: 'END_TACTICAL' }
   /** Discard an Upgrade for its effect: First Aid (on `target`), Surge Order. */
   | { type: 'USE_UPGRADE'; id: string; upgrade: string; target?: string }
   /** Before the game: the choice an Upgrade offers (which Spellcraft, weapon or Element). */
@@ -465,6 +536,15 @@ export type EventBody =
   | { type: 'MODEL_KIT'; id: string; items?: Record<string, number>; luck?: number; spent?: string[]; picks?: Record<string, number>; thrown?: { name: string; n: number; at: string }[]; text?: string }
   | { type: 'SURGE_ORDERED'; seat: Side; id: string }
   | { type: 'INITIATIVE_PENDING' }
+  /** The roll-off is done: its winner chooses first. */
+  | { type: 'ROLLOFF_DONE'; rolls: [number, number]; morale: [number, number]; winner: Side; bonus?: [number, number] }
+  | { type: 'PREP_TAKEN'; seat: Side; take: 'side' | 'order' }
+  | { type: 'PREP_SIDE_SET'; seat: Side; far: boolean; mode: 'party' | 'alternate' }
+  | { type: 'PREP_FIRST_SET'; seat: Side; first: Side }
+  /** The map is turned half a circle about the middle of the table: terrain, tokens and the ground picture. */
+  | { type: 'MAP_TURNED' }
+  | { type: 'DEPLOY_FINISHED'; seat: Side }
+  | { type: 'PHASE_STARTED'; step: TurnStep }
   | { type: 'INITIATIVE_ROLLED'; seat: Side; roll: number }
   | { type: 'STRATEGIC_PENDING'; seat: Side; round: number; rolls: PendingRoll[] }
   | { type: 'TURN_STARTED'; round: number; active: Side; ap: Record<string, number>; rested: string[] }
@@ -496,12 +576,15 @@ export type EventBody =
   | { type: 'SCHEME_REVEALED'; seat: Side; code: string }
   /** End of the game: what a revealed Scheme is worth. `auto` false = the table cannot check it, score it by hand. */
   | { type: 'SCHEME_SCORED'; seat: Side; code: string; delta: number; text: string; auto: boolean; /** What the table makes the Scheme worth. Schemes are entered on the score sheet by the players: nothing is added (delta 0). */ worth?: number }
-  | { type: 'MODEL_REACTED'; id: string; intent?: Intent; weapon?: number; mods?: Mods; panic?: DiceResult; forced?: boolean; at?: Pt; /** Charm: the INT roll to react against the activated model. */ charm?: DiceResult; charmLevel?: number; /** Declared by the table because the model was Taunted. */ taunt?: boolean }
+  | { type: 'MODEL_REACTED'; id: string; intent?: Intent; weapon?: number; mods?: Mods; panic?: DiceResult; forced?: boolean; at?: Pt; /** Charm: the INT roll to react against the activated model. */ charm?: DiceResult; charmLevel?: number; /** Declared by the table because the model was Taunted. */ taunt?: boolean; /** Centre of the template of the Reaction. */ spot?: Pt }
   | { type: 'MOVE_UNDONE'; id: string }
   | { type: 'ROLL_PENDING'; cmd: Command; wait: Side[]; from: Side }
   | { type: 'ROLL_READIED'; seat: Side }
   | { type: 'ROLL_CANCELLED' }
-  | { type: 'REACTION_ADJUSTED'; id: string; hit: number; stk: number }
+  | ({ type: 'DECISION_PENDING' } & Decision)
+  | { type: 'DECISION_MADE'; seat: Side; yes: boolean; kind: 'chain' | 'berserker'; who: string }
+  | { type: 'REACTION_ADJUSTED'; id: string; hit: number; stk: number; spot?: Pt | null }
+  | { type: 'OPTION_SET'; templates?: 'shown' | 'hidden' }
   | { type: 'TERRAIN_ADDED'; piece: TerrainPiece }
   | { type: 'TERRAIN_REMOVED'; ids: string[]; why?: string }
   | { type: 'TAUNTED'; id: string; rolls: { id: string; dice: DiceResult }[] }

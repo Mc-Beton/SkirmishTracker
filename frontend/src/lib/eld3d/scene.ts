@@ -292,7 +292,7 @@ export class TableScene {
     this.state = state;
     this.w = state.width;
     this.h = state.height;
-    const tableKey = `${state.width}|${state.height}|${state.ground ?? ''}|${state.relief ?? 0}|${JSON.stringify(state.terrain)}`;
+    const tableKey = `${state.width}|${state.height}|${state.ground ?? ''}|${state.relief ?? 0}|${state.turned ? 't' : ''}|${JSON.stringify(state.terrain)}`;
     if (tableKey !== this.builtTable) {
       this.builtTable = tableKey;
       this.buildTable(state);
@@ -439,6 +439,11 @@ export class TableScene {
       const picture = new THREE.TextureLoader().load(url, () => loadEnd(url, true), undefined, () => loadEnd(url, false));
       picture.colorSpace = THREE.SRGBColorSpace;
       picture.anisotropy = 8;
+      // WarBracket: the players changed sides – the map lies turned half a circle.
+      if (state.turned) {
+        picture.center.set(0.5, 0.5);
+        picture.rotation = Math.PI;
+      }
       skin.map = picture;
       skin.roughnessMap = null;
       skin.roughness = 0.92;
@@ -514,11 +519,11 @@ export class TableScene {
       let geo: THREE.BufferGeometry;
       let zone: THREE.Mesh;
       if (state.deploy === 'corner') {
-        // Blue: the corner at the near left; Red: the far right.
-        geo = new THREE.CircleGeometry(d, 32, side === 0 ? 0 : Math.PI, Math.PI / 2);
+        // Blue: the corner at the near right; Red: the far left (the maps of the Competitive Quests).
+        geo = new THREE.CircleGeometry(d, 32, side === 0 ? Math.PI / 2 : Math.PI * 1.5, Math.PI / 2);
         geo.rotateX(-Math.PI / 2);
         zone = new THREE.Mesh(geo, fill);
-        zone.position.set(side === 0 ? -w / 2 : w / 2, 0.012, side === 0 ? h / 2 : -h / 2);
+        zone.position.set(side === 0 ? w / 2 : -w / 2, 0.012, side === 0 ? h / 2 : -h / 2);
       } else {
         geo = new THREE.PlaneGeometry(w, d);
         geo.rotateX(-Math.PI / 2);

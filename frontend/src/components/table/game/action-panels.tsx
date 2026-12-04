@@ -4,14 +4,14 @@
 // Rituals, tokens) and the Reaction of a figure of the other player. The engine's own words (weapons, Spells,
 // what was applied, why something is refused) are shown as the engine gives them.
 
-import { AOE_POINT, artOptions, attackOptions, CONTACT, gap, intOf, isRanged, knockbackInches, knockbackTo, moraleOf, planAttack, weaponAt } from "@/lib/eld/combat.ts";
+import { AOE_POINT, areaOf, artOptions, attackOptions, bestArt, CONTACT, gap, intOf, isRanged, knockbackInches, knockbackTo, moraleOf, planAttack, reactiveTemplate, weaponAt } from "@/lib/eld/combat.ts";
 import { sight } from "@/lib/eld/los.ts";
 import { castAttr, castProblem, castTargets, conjureCost, reactCheck, summonLoad, SUMMONS, touchesToken, ZONES } from "@/lib/eld/engine.ts";
 import { baseRadius } from "@/lib/eld/geometry.ts";
 import { mountById } from "@/lib/eld/mounts.ts";
 import { profileById, PROFILES } from "@/lib/eld/profiles.ts";
 import { MARKER_RADIUS } from "@/lib/eld/quests.ts";
-import { SPELL_INDEX, spellsOf } from "@/lib/eld/spells.ts";
+import { isSpell, SPELL_INDEX, spellsOf } from "@/lib/eld/spells.ts";
 import { hasClass, hasSkill, modelStats, profileOf } from "@/lib/eld/stats.ts";
 import type { Command, Model, TableState } from "@/lib/eld/types.ts";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { attackSetup, readMods, type Ui, type Viewer } from "@/lib/table/game-lo
 export type Aim =
   | null
   | { kind: "spot" }
+  /** The circular template of a Reaction: the reacting figure's id. */
+  | { kind: "rspot"; id: string }
   | { kind: "push" }
   | { kind: "zone"; spell: string }
   | { kind: "summon"; caster: string; spell: string; profile: string; start: boolean };
@@ -106,10 +108,10 @@ function ArtSelect({ c, m, wi }: { c: PanelCtx; m: Model; wi: number }) {
   return (
     <label className="grid gap-0.5 text-xs text-muted-foreground">
       {c.t("combatArt")}
-      <NativeSelect className={sel} value={readMods(c.st, c.ui, m, wi).art ?? ""}
+      <NativeSelect className={sel} value={readMods(c.st, c.ui, m, wi).art || (wp && !isSpell(wp) ? bestArt(m, isRanged(wp)) : "") || "none"}
         onChange={(e) => c.patch((u) => ({ ...u, art: { ...u.art, [m.id]: e.target.value } }))}>
-        <option value="">{c.t("noArt")}</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        <option value="none">{c.t("noArt")}</option>
       </NativeSelect>
     </label>
   );
@@ -400,6 +402,7 @@ export function ActionPanel({ c, m, onAttack }: { c: PanelCtx; m: Model; onAttac
       <MoveChooser c={c} m={m} />
       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("action")}</h4>
       {s.ran && !s.canDash && <p className={warn}>{a.special ? t("specialOnlyNothing") : t("ranOnlyNothing")}</p>}
+      {s.canDash && <p className={small}>{t("dashNote")}</p>}
       {s.canAttack && (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -449,7 +452,7 @@ export function ActionPanel({ c, m, onAttack }: { c: PanelCtx; m: Model; onAttac
               <strong>{area.label}</strong>{" – "}
               {s.centre ? (s.under.length ? s.under.map((v) => v.name + (v.side === m.side ? ` (${t("yours")})` : "")).join(", ") : t("nobodyUnder")) : t("chooseTarget")}
               {". "}{t("templateNote")}{" "}
-              {s.spotOk && (
+              {s.spotOk && !(st.options?.templates === "hidden" && s.spot) && (
                 <Button type="button" size="sm" variant={aimingSpot ? "default" : "outline"} className="h-6 px-2 text-xs" onClick={() => c.setAim(aimingSpot ? null : { kind: "spot" })}>
                   {aimingSpot ? t("clickTable") : s.spot ? t("aimElsewhere") : t("aimAtSpot")}
                 </Button>
@@ -509,12 +512,23 @@ export function ReactionPanel({ c, m }: { c: PanelCtx; m: Model }) {
   const route = a.path ?? [];
   const chance = route.find((p) => planAttack(st, m, { ...active, x: p.x, y: p.y }, wi, mods, { reactive: true }).ok);
   const aooPlan = chance ? planAttack(st, m, { ...active, x: chance.x, y: chance.y }, wi, mods, { reactive: true }) : null;
+  // A circular template in Reaction: the activated figure stays the target and must be fully under it,
+  // but the template may be shifted to catch others as well.
+  const item = weaponAt(m, wi);
+  const round = !!item && areaOf(item)?.shape === "circle";
+  const rspot = c.ui.rspot[m.id];
+  const tpl = item ? reactiveTemplate(st, m, item, active, rspot) : null;
+  const aimingTpl = c.aim?.kind === "rspot" && c.aim.id === m.id;
   const check = reactCheck(st, m);
   const anyway = c.ui.reactAnyway;
   const blocked = (intent: "attack" | "dodge" | "other") => !anyway && (!check.ok || (check.dodgeOnly && intent !== "dodge"));
   const react = (intent: "attack" | "dodge" | "other", opportunity = false) => () => {
-    const cmd: Command = { type: "REACT", id: m.id, intent, weapon: wi, mods, ...(opportunity ? { opportunity: true } : {}), ...(anyway ? { anyway: true } : {}) };
-    const done = () => c.patch((u) => ({ ...u, reactAnyway: false, mods: { hit: 0, stk: 0, pw: 0 }, luck: false, mage: false }));
+    const cmd: Command = { type: "REACT", id: m.id, intent, weapon: wi, mods, ...(opportunity ? { opportunity: true } : {}), ...(anyway ? { anyway: true } : {}), ...(intent === "attack" && round && rspot ? { spot: rspot } : {}) };
+    const done = () => c.patch((u) => {
+      const left = { ...u.rspot };
+      delete left[m.id];
+      return { ...u, rspot: left, reactAnyway: false, mods: { hit: 0, stk: 0, pw: 0 }, luck: false, mage: false };
+    });
     // Rolls that come with declaring the Reaction go through the dice window: Morale of a Panicked model, INT against Charm.
     const mor = moraleOf(st, m);
     if (m.states.includes("Panicked")) c.rollGate({ title: `${m.name}: Panicked`, sub: "Morale", dice: 1, target: mor.m, attr: "M", notes: mor.notes }, cmd, done);
@@ -537,6 +551,21 @@ export function ReactionPanel({ c, m }: { c: PanelCtx; m: Model }) {
       <p className={plan.ok ? small : warn}>
         {plan.ok ? `Attack: ${plan.stk}d20 vs ${plan.attrName} ${plan.attr} · PW ${plan.pw}.${plan.notes.length ? ` ${plan.notes.join("; ")}.` : ""}` : `Attack: ${plan.reason}`}
       </p>
+      {tpl && (
+        <p className={tpl.covers ? muted : warn}>
+          <strong>{tpl.label}</strong>{" – "}
+          {tpl.covers ? (tpl.victims.length ? tpl.victims.map((v) => v.name + (v.side === m.side ? ` (${t("yours")})` : "")).join(", ") : t("nobodyUnder")) : t("templateMisses", { name: active.name })}
+          {". "}{t("reactTemplateNote", { name: active.name })}{" "}
+          {round && !(st.options?.templates === "hidden" && rspot) && (
+            <Button type="button" size="sm" variant={aimingTpl ? "default" : "outline"} className="h-6 px-2 text-xs" onClick={() => c.setAim(aimingTpl ? null : { kind: "rspot", id: m.id })}>
+              {aimingTpl ? t("clickTable") : rspot ? t("aimElsewhere") : t("placeTemplate")}
+            </Button>
+          )}
+          {round && rspot && !aimingTpl && st.options?.templates !== "hidden" && (
+            <Button type="button" size="sm" variant="ghost" className="ml-1 h-6 px-2 text-xs" onClick={() => c.patch((u) => { const left = { ...u.rspot }; delete left[m.id]; return { ...u, rspot: left }; })}>{t("templateOnTarget")}</Button>
+          )}
+        </p>
+      )}
       {chance && aooPlan && (
         <p className={small}>
           {t("cameIntoReach", { name: active.name })}: {aooPlan.stk}d20 vs {aooPlan.attrName} {aooPlan.attr} · PW {aooPlan.pw}

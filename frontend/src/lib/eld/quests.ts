@@ -31,13 +31,13 @@ export const QUESTS: QuestDef[] = [
     code: 'awaiting-reinforcements',
     name: 'Awaiting Reinforcements',
     scoring: [
-      'At the end of each round, counting models that are still standing within 6" of the Obelisk:',
+      'At the end of each round, counting models that are still standing fully within 7" of the Obelisk:',
       '1 VP for having at least one model there.',
       '1 VP for the Stronger Presence (higher total Recruitment Cost there).',
       '1 VP if you have a model there and the opponent has none.',
     ],
     rules: ['Nothing is scored in round 1.', 'Ceasefire: attacking an enemy in round 1 costs 4 VP.', 'Broken Morale does not apply.'],
-    markers: [{ id: 'obelisk', name: 'Obelisk', at: { x: 0.5, y: 0.5 }, radius: 6 }],
+    markers: [{ id: 'obelisk', name: 'Obelisk', at: { x: 0.5, y: 0.5 }, radius: 7 }],
     brokenMorale: false,
   },
   {

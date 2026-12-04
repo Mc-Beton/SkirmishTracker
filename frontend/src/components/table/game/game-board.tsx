@@ -209,15 +209,17 @@ export function GameBoard(props: GameBoardProps) {
       ctx.drawImage(img, -L(w) / 2, -L(h) / 2, L(w), L(h));
       ctx.restore();
     };
-    picture(libraryUrl(meta.background.imageId), st.width / 2, st.height / 2, meta.background.widthIn, meta.background.heightIn, 0);
-    picture(groundUrl, st.width / 2, st.height / 2, st.width, st.height, 0);
+    // The players changed sides: the map lies turned half a circle about the middle of the table.
+    const half = st.turned ? 180 : 0;
+    picture(libraryUrl(meta.background.imageId), st.width / 2, st.height / 2, meta.background.widthIn, meta.background.heightIn, half);
+    picture(groundUrl, st.width / 2, st.height / 2, st.width, st.height, half);
     ctx.lineWidth = dpr;
     for (let i = 0; i <= Math.max(st.width, st.height); i++) {
       ctx.strokeStyle = i % 6 === 0 ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.04)";
       if (i <= st.width) { ctx.beginPath(); ctx.moveTo(X(i), Y(0)); ctx.lineTo(X(i), Y(st.height)); ctx.stroke(); }
       if (i <= st.height) { ctx.beginPath(); ctx.moveTo(X(0), Y(i)); ctx.lineTo(X(st.width), Y(i)); ctx.stroke(); }
     }
-    for (const p of meta.placements) picture(libraryUrl(p.imageId), p.x, p.y, p.widthIn, p.heightIn, p.rotation);
+    for (const p of meta.placements) picture(libraryUrl(p.imageId), st.turned ? st.width - p.x : p.x, st.turned ? st.height - p.y : p.y, p.widthIn, p.heightIn, p.rotation + half);
     if (gameMap) {
       // Plain scenery of the map (no model): drawn from its shape – areas first, then what stands on them.
       const plain = st.terrain.filter((t) => !t.model && !t.unseen && !t.painted && t.caster === undefined && t.until === undefined);
