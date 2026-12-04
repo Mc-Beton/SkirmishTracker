@@ -368,6 +368,7 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
         </div>
       )}
       {m.treasure ? <p className="text-xs text-amber-400">◆ {t("carriesTreasure", { n: m.treasure })}</p> : null}
+      {m.resources ? <p className="text-xs text-cyan-300">◆ {t("carriesResources", { n: m.resources })}</p> : null}
       {lines("Stratagems", m.leader ? p.stratagems : [])}
       <RulesDialog stack={rules} t={t} onOpen={openRule} onBack={() => setRules((stack) => stack.slice(0, -1))} onClose={() => setRules([])} />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">

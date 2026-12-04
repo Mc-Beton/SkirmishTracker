@@ -23,7 +23,7 @@ import { AOE_POINT, areaOf, attackOptions, fallRolls, planAttack, reactiveTempla
 import { canStartGame, checkMove, leaderMorale, moveRolls, reactionDice, summonSpotProblem, tallyOf, ZONES } from "@/lib/eld/engine.ts";
 import { baseRadius, normDeg } from "@/lib/eld/geometry.ts";
 import { profileById } from "@/lib/eld/profiles.ts";
-import { questByCode } from "@/lib/eld/quests.ts";
+import { MARKER_RADIUS, questByCode } from "@/lib/eld/quests.ts";
 import { modelStats } from "@/lib/eld/stats.ts";
 import { MAX_ROUNDS, type Command, type GameEvent, type Model, type Side, type TableState } from "@/lib/eld/types.ts";
 import {
@@ -493,6 +493,12 @@ export function GameTable({ tableId }: { tableId: string }) {
       setAimShape({ circle: { at: { x, y }, r: 0.3 }, ok: true });
       return;
     }
+    if (aim.kind === "marker" || aim.kind === "snail") {
+      // A token of the Quest: where it would lie, and whether that is within its 6".
+      const k = aim.kind === "marker" ? st.markers.find((o) => o.id === aim.id) : undefined;
+      setAimShape({ circle: { at: { x, y }, r: MARKER_RADIUS }, ok: aim.kind === "snail" || (!!k && Math.hypot(k.x - x, k.y - y) <= 6.01) });
+      return;
+    }
     if (hiddenTemplates) {
       setAimShape(null);
       return;
@@ -530,6 +536,8 @@ export function GameTable({ tableId }: { tableId: string }) {
     else if (aim.kind === "push") {
       if (a) setUi((u) => ({ ...u, push: { ...u.push, [a.id]: at } }));
     } else if (aim.kind === "rspot") setUi((u) => ({ ...u, rspot: { ...u.rspot, [aim.id]: at } }));
+    else if (aim.kind === "snail") send({ type: "PLACE_SNAIL", x: at.x, y: at.y });
+    else if (aim.kind === "marker") send(aim.how === "shift" ? { type: "SHIFT_MARKER", id: aim.id, x: at.x, y: at.y } : { type: "ACTION", action: "interact", marker: aim.id, at });
     else if (a) setUi((u) => ({ ...u, spot: { ...u.spot, [a.id]: at }, target: { ...u.target, [a.id]: AOE_POINT } }));
     setAim(null);
   };
@@ -555,7 +563,7 @@ export function GameTable({ tableId }: { tableId: string }) {
   // ---- words under the table ----
   const hint = !viewer.canAct ? t("hintWatching")
     : mode === "measure" ? t("hintMeasure")
-    : aim ? (aim.kind === "summon" ? t("hintAimSummon") : aim.kind === "push" ? t("hintAimPush") : t("hintAim"))
+    : aim ? (aim.kind === "summon" ? t("hintAimSummon") : aim.kind === "push" ? t("hintAimPush") : aim.kind === "marker" || aim.kind === "snail" ? t("hintAimMarker") : t("hintAim"))
     : mode === "token" ? t("hintToken")
     : freeMove ? t("hintFree")
     : waitingSeat ? t("hintWaitingSeat")
@@ -807,7 +815,16 @@ export function GameTable({ tableId }: { tableId: string }) {
                 ? <GameBoard3D {...boardProps} settings={settings} onSwitch2d={() => chooseView("2D")} onSettings={() => setConfiguring(true)} />
                 : <GameBoard {...boardProps} />}
               <DiceWindow names={[sideName(0), sideName(1)]} compose={compose} pending={pending} results={shownResults} onResultsDone={release} onResultsClose={closeResults} />
-              {setup && !waitingSeat && <PrepPanel st={st} viewer={viewer} t={t} sideName={sideName} send={send} />}
+              {setup && !waitingSeat && <PrepPanel st={st} viewer={viewer} t={t} sideName={sideName} send={send} placingSnail={aim?.kind === "snail"} onPlaceSnail={() => setAim(aim?.kind === "snail" ? null : { kind: "snail" })} />}
+              {playing && viewer.canAct && st.markers.some((k) => k.shift !== undefined && mayControl(viewer, k.shift)) && (
+                <div className="pointer-events-auto absolute left-2 top-2 z-30 grid max-w-xs gap-1.5 rounded-xl border border-primary/60 bg-card/95 p-3 text-xs shadow-xl">
+                  <p>{t("shiftCluesHint")}</p>
+                  {st.markers.filter((k) => k.shift !== undefined && mayControl(viewer, k.shift)).map((k) => {
+                    const on = aim?.kind === "marker" && aim.id === k.id;
+                    return <Button key={k.id} type="button" size="sm" variant={on ? "default" : "outline"} onClick={() => setAim(on ? null : { kind: "marker", id: k.id, how: "shift" })}>{on ? t("clickTable") : t("interactMove", { name: k.name })}</Button>;
+                  })}
+                </div>
+              )}
               {spotAsk && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/40 p-4" role="dialog" aria-modal="true" aria-label={t("confirmSpotTitle")}>
                   <div className="grid w-full max-w-sm gap-3 rounded-2xl border-2 border-primary bg-card p-5 shadow-2xl">

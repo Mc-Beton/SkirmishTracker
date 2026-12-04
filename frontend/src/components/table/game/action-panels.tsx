@@ -6,7 +6,7 @@
 
 import { AOE_POINT, areaOf, artOptions, attackOptions, bestArt, CONTACT, gap, intOf, isRanged, knockbackInches, knockbackTo, moraleOf, planAttack, reactiveTemplate, weaponAt } from "@/lib/eld/combat.ts";
 import { sight } from "@/lib/eld/los.ts";
-import { castAttr, castProblem, castTargets, conjureCost, reactCheck, summonLoad, SUMMONS, touchesToken, ZONES } from "@/lib/eld/engine.ts";
+import { castAttr, castProblem, castTargets, conjureCost, isSummoned, reactCheck, summonLoad, SUMMONS, touchesToken, ZONES } from "@/lib/eld/engine.ts";
 import { baseRadius } from "@/lib/eld/geometry.ts";
 import { mountById } from "@/lib/eld/mounts.ts";
 import { profileById, PROFILES } from "@/lib/eld/profiles.ts";
@@ -24,6 +24,9 @@ export type Aim =
   | { kind: "spot" }
   /** The circular template of a Reaction: the reacting figure's id. */
   | { kind: "rspot"; id: string }
+  /** Where a token of the Quest goes (up to 6"): an Ink Snail driven by Interact, a Clue moved after the round, a Snail put down before deployment. */
+  | { kind: "marker"; id: string; how: "interact" | "shift" }
+  | { kind: "snail" }
   | { kind: "push" }
   | { kind: "zone"; spell: string }
   | { kind: "summon"; caster: string; spell: string; profile: string; start: boolean };
@@ -200,6 +203,28 @@ function TokenButtons({ c, m, ran }: { c: PanelCtx; m: Model; ran: boolean }) {
           Interact: {k.kind === "sigil" ? "Cache (Sigil)" : k.name} (AG {stats.ag + bonus})
         </Button>,
       );
+    }
+  }
+  // The Competitive Quests of Season 2: Objective Markers, Toxic Vines, Ink Snails, Resources and Caches.
+  if (!ran && !isSummoned(m)) {
+    for (const k of st.markers) {
+      if (!k.kind || !touchesToken(m, m, k)) continue;
+      const early = st.round < 2;
+      const go = () => c.send({ type: "ACTION", action: "interact", marker: k.id });
+      const hint = early ? c.t("notRound1") : undefined;
+      if (k.kind === "objective" || k.kind === "vine") {
+        const costly = k.kind === "vine" && k.owner === undefined;
+        out.push(<Button key={`o-${k.id}`} type="button" size="sm" disabled={early || (costly && (m.mana ?? 0) < 1)} title={hint} onClick={go}>
+          {k.owner !== undefined ? c.t("interactNeutral", { name: k.name }) : costly ? c.t("interactVine", { name: k.name }) : c.t("interactTake", { name: k.name })}
+        </Button>);
+      } else if (k.kind === "snail") {
+        const aiming = c.aim?.kind === "marker" && c.aim.id === k.id;
+        out.push(<Button key={`s-${k.id}`} type="button" size="sm" variant={aiming ? "default" : "outline"} disabled={early} title={hint} onClick={() => c.setAim(aiming ? null : { kind: "marker", id: k.id, how: "interact" })}>
+          {aiming ? c.t("clickTable") : c.t("interactMove", { name: k.name })}
+        </Button>);
+      } else if (k.kind === "pile") out.push(<Button key={`r-${k.id}`} type="button" size="sm" disabled={early} title={hint} onClick={go}>{c.t("interactLoot", { name: k.name })}</Button>);
+      else if (k.kind === "resources") out.push(<Button key={`r-${k.id}`} type="button" size="sm" onClick={go}>{c.t("interactPickRes")}</Button>);
+      else if (k.kind === "depot" && k.owner === m.side) out.push(<Button key={`d-${k.id}`} type="button" size="sm" disabled={!m.resources} onClick={go}>{c.t("interactDeposit", { n: m.resources ?? 0 })}</Button>);
     }
   }
   if (m.treasure && st.round >= 4 && st.activation?.action === null) {

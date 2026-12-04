@@ -10,7 +10,9 @@ export interface QuestDef {
   /** Special rules, one line each. */
   rules: string[];
   /** Objective markers, as fractions of the table (0.5, 0.5 = the centre). */
-  markers: { id: string; name: string; at: Pt; radius: number; kind?: MarkerKind }[];
+  markers: { id: string; name: string; at: Pt; radius: number; kind?: MarkerKind; owner?: 0 | 1 }[];
+  /** 1st Round Ceasefire: nothing is scored in round 1, attacking an enemy there costs 4 VP. */
+  ceasefire?: boolean;
   /** Whether the Broken Morale rule is in effect. */
   brokenMorale: boolean;
 }
@@ -39,6 +41,7 @@ export const QUESTS: QuestDef[] = [
     rules: ['Nothing is scored in round 1.', 'Ceasefire: attacking an enemy in round 1 costs 4 VP.', 'Broken Morale does not apply.'],
     markers: [{ id: 'obelisk', name: 'Obelisk', at: { x: 0.5, y: 0.5 }, radius: 7 }],
     brokenMorale: false,
+    ceasefire: true,
   },
   {
     code: 'treasure-hunt',
@@ -56,6 +59,94 @@ export const QUESTS: QuestDef[] = [
     markers: [
       { id: 'cache-1', name: 'Intrigue token A', at: { x: 0.25, y: 0.5 }, radius: 0, kind: 'intrigue' },
       { id: 'cache-2', name: 'Intrigue token B', at: { x: 0.75, y: 0.5 }, radius: 0, kind: 'intrigue' },
+    ],
+    brokenMorale: true,
+  },
+  // ---- WarBracket: the other Competitive Quests of Season 2 (the game Eldfall Table has only the three above) ----
+  {
+    code: 'supply-run',
+    name: 'Supply Run',
+    scoring: ['2 VP for each Resources deposited in your own Cache.'],
+    rules: [
+      'Two piles of Resources lie on the centre line; each player has a Cache at the edge of their Deployment Zone.',
+      'From round 2: Interact in Base Contact with a pile to take Resources (not summoned models).',
+      'Interact in Base Contact with your own Cache to deposit what the model carries.',
+      'A carrier that is taken out drops its Resources; Interact picks them up.',
+      'The Quest ends at the end of the turn of a player who began it in Broken Morale.',
+      'The Tier III Hostiles guarding the piles are not played by the table yet.',
+    ],
+    markers: [
+      { id: 'pile-1', name: 'Resources A', at: { x: 0.25, y: 0.5 }, radius: 0, kind: 'pile' },
+      { id: 'pile-2', name: 'Resources B', at: { x: 0.75, y: 0.5 }, radius: 0, kind: 'pile' },
+      { id: 'depot-0', name: 'Cache (Blue)', at: { x: 0.5, y: 1 - 8.8 / 36 }, radius: 0, kind: 'depot', owner: 0 },
+      { id: 'depot-1', name: 'Cache (Red)', at: { x: 0.5, y: 8.8 / 36 }, radius: 0, kind: 'depot', owner: 1 },
+    ],
+    brokenMorale: true,
+  },
+  {
+    code: 'magic-stones',
+    name: 'Magic Stones',
+    scoring: ['2 VP at the end of round 2 and of round 4 for each Magic Stone you control.'],
+    rules: [
+      'Three Magic Stones lie on the centre line, Neutral at first.',
+      'From round 2: Interact in Base Contact takes a Neutral Stone; Interacting with a Controlled one makes it Neutral (not summoned models).',
+      'At the end of rounds 2 and 4 every Stone is Neutral again.',
+    ],
+    markers: [0.25, 0.5, 0.75].map((x, i) => ({ id: `stone-${i + 1}`, name: `Magic Stone ${'ABC'[i]}`, at: { x, y: 0.5 }, radius: 0, kind: 'objective' as MarkerKind })),
+    brokenMorale: true,
+  },
+  {
+    code: 'quarter-war',
+    name: 'Quarter War',
+    scoring: [
+      'At the end of each round, for each Quarter of the field (models fully within it):',
+      '1 VP for the Stronger Presence (higher total Recruitment Cost there).',
+      '1 VP if you have a model there and the opponent has none.',
+    ],
+    rules: ['Corner deployment, 9" from the corner.', 'Nothing is scored in round 1.', 'Ceasefire: attacking an enemy in round 1 costs 4 VP.'],
+    markers: [],
+    brokenMorale: true,
+    ceasefire: true,
+  },
+  {
+    code: 'clue-trail',
+    name: 'Clue Trail',
+    scoring: ['1 VP at the end of each round for each Clue you control.'],
+    rules: [
+      'Four Clues lie on the centre line, Neutral at first.',
+      'From round 2: Interact takes a Neutral Clue; Interacting with a Controlled one makes it Neutral (not summoned models).',
+      'At the end of each round every Controlled Clue becomes Neutral, and the player who did not control it may move it up to 6" (not into scenery).',
+      'Nothing is scored in round 1.',
+      'Ceasefire: attacking an enemy in round 1 costs 4 VP.',
+    ],
+    markers: [6, 14, 22, 30].map((x, i) => ({ id: `clue-${i + 1}`, name: `Clue ${'ABCD'[i]}`, at: { x: x / 36, y: 0.5 }, radius: 0, kind: 'objective' as MarkerKind })),
+    brokenMorale: true,
+    ceasefire: true,
+  },
+  {
+    code: 'snail-chase',
+    name: 'Snail Chase',
+    scoring: ['At the end of each round: 1 VP for each of your Ink Snails fully across the centre line.', '1 VP more for each of them fully within the opponent\'s Deployment Zone.'],
+    rules: [
+      'Once the sides are chosen and before deploying, each player – the 1st Player first – puts 2 Ink Snails fully within their Deployment Zone.',
+      'From round 2: Interact in Base Contact with any Ink Snail to move it up to 6" in any direction (not into scenery; not summoned models).',
+    ],
+    markers: [],
+    brokenMorale: true,
+  },
+  {
+    code: 'toxic-infestation',
+    name: 'Toxic Infestation',
+    scoring: ['1 VP at the end of each round for each Toxic Vine you control.', '1 VP each time you defeat the Avatar of the Infestation (scored by hand for now).'],
+    rules: [
+      'Corner deployment; the two Toxic Vines lie 5" from the edges in the other corners, Neutral at first.',
+      'From round 2: Interact and 1 Mana take a Neutral Vine; Interacting with a Controlled one makes it Neutral (not summoned models).',
+      'At the end of each round every Controlled Vine moves 5" towards the centre and becomes Neutral.',
+      'The Toxic Environment within 2" of a Vine and the Avatar of the Infestation (a Tier III Hostile) are not played by the table yet.',
+    ],
+    markers: [
+      { id: 'vine-1', name: 'Toxic Vine A', at: { x: 31 / 36, y: 5 / 36 }, radius: 2, kind: 'vine' },
+      { id: 'vine-2', name: 'Toxic Vine B', at: { x: 5 / 36, y: 31 / 36 }, radius: 2, kind: 'vine' },
     ],
     brokenMorale: true,
   },

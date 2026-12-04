@@ -77,7 +77,9 @@ const PLAIN_FILL: Record<string, string> = { building: "#8a6f52", ruin: "#9a9486
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const TOKEN_R = 0.55;
-const TOKEN_LETTER: Record<string, string> = { intrigue: "?", sigil: "S", cache: "C", opened: "c", treasure: "T" };
+const TOKEN_LETTER: Record<string, string> = { intrigue: "?", sigil: "S", cache: "C", opened: "c", treasure: "T", objective: "◆", vine: "V", snail: "@", pile: "R", depot: "C", resources: "r" };
+/** A token a player controls or owns is drawn in that player's colour. */
+const OWNER_FILL = ["#d9b45a", "#c84646"];
 
 type Drag = { id: string; dx: number; dy: number; from: Pt; preview: Preview | null; moved: boolean };
 type TokenDrag = { id: string; at: Pt; moved: boolean };
@@ -314,7 +316,14 @@ export function GameBoard(props: GameBoardProps) {
         continue;
       }
       const sel = mk.id === props.selectedToken;
-      ctx.fillStyle = mk.kind === "treasure" ? "#f2c14e" : mk.kind === "sigil" ? "#b98cf0" : mk.kind === "token" ? "#8bd3dd" : mk.kind === "opened" ? "#8c8577" : "#e8e2d2";
+      if (mk.kind === "vine" && mk.radius > 0) {
+        ctx.setLineDash([L(0.3), L(0.3)]);
+        ctx.strokeStyle = "rgba(88,192,112,.7)";
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath(); ctx.arc(X(moved.x), Y(moved.y), L(mk.radius + MARKER_RADIUS), 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = mk.owner !== undefined ? OWNER_FILL[mk.owner]! : mk.kind === "treasure" ? "#f2c14e" : mk.kind === "sigil" ? "#b98cf0" : mk.kind === "token" ? "#8bd3dd" : mk.kind === "opened" ? "#8c8577" : "#e8e2d2";
       ctx.strokeStyle = sel ? "#33d3e0" : "#0d1322";
       ctx.lineWidth = (sel ? 3 : 1.5) * dpr;
       ctx.beginPath(); ctx.arc(X(moved.x), Y(moved.y), L(mk.kind === "token" ? TOKEN_R : MARKER_RADIUS), 0, Math.PI * 2); ctx.fill(); ctx.stroke();

@@ -61,6 +61,8 @@ export interface Model {
   mana?: number;
   /** Treasures in its Inventory (Treasure Hunt). */
   treasure?: number;
+  /** Resources in its Inventory (Supply Run). */
+  resources?: number;
   /** Upgrade ids (shared/upgrades.ts) bought for this model. */
   upgrades?: string[];
   /** Upgrades that were discarded when used (First Aid, Surge Order). */
@@ -157,13 +159,21 @@ export interface Marker {
   kind?: MarkerKind;
   /** Sigil: the Spell it holds. */
   spell?: string;
+  /** Who controls an Objective Marker (absent: Neutral); whose an Ink Snail or a Cache of Supply Run is. */
+  owner?: Side;
+  /** Clue Trail, after the round: this player may move the marker up to 6" (until the next Activation). */
+  shift?: Side;
 }
 
 /**
  * Treasure Hunt: an Intrigue token hides a Sigil on top of a Cache. Revealed it is a Sigil; once the Sigil has
  * gone off the Cache lies open to Interact; an opened Cache stays as a reminder; a dropped Treasure is loot.
  */
-export type MarkerKind = 'intrigue' | 'sigil' | 'cache' | 'opened' | 'treasure' | 'token';
+export type MarkerKind =
+  | 'intrigue' | 'sigil' | 'cache' | 'opened' | 'treasure' | 'token'
+  // WarBracket, Competitive Quests of Season 2: an Objective Marker that is Neutral or Controlled (Magic Stones, Clues),
+  // a Toxic Vine, an Ink Snail, a pile of Resources and a player's Cache for them, Resources dropped by their carrier.
+  | 'objective' | 'vine' | 'snail' | 'pile' | 'depot' | 'resources';
 
 /** What everyone may know about a player's Scheme. The cards themselves stay with the server until revealed. */
 export interface SchemeSeat {
@@ -488,6 +498,10 @@ export type Command =
   | { type: 'DEPLOY_DONE'; side?: Side }
   /** Every model is on the table: the game begins. */
   | { type: 'START_GAME' }
+  /** Snail Chase, before deploying: put one of your two Ink Snails fully within your Deployment Zone. */
+  | { type: 'PLACE_SNAIL'; x: number; y: number; side?: Side }
+  /** Clue Trail, after the round: move a marker the opponent controlled up to 6" (not into scenery). */
+  | { type: 'SHIFT_MARKER'; id: string; x: number; y: number; side?: Side }
   /** The Active Player ends the Strategic Phase: Upkeep, then the Tactical Phase. */
   | { type: 'END_STRATEGIC' }
   /** The Active Player ends the Tactical Phase: the End Phase (a Ranger's Movement, then End turn). */
@@ -555,6 +569,10 @@ export type EventBody =
   | { type: 'EFFECT'; lines: { text: string; dice?: DiceResult }[]; results: { id: string; hp: number; states: StateName[]; ap?: number; temp?: Partial<Record<StateName, Until>> }[]; kit?: KitUse[] }
   | { type: 'MARKER_REVEALED'; id: string; spell: string; roll: number; /** The model that revealed it. */ who?: string }
   | { type: 'MARKER_SET'; id: string; kind: MarkerKind }
+  /** An Objective Marker changes hands (null: Neutral). `shift`: who may move it now (Clue Trail). */
+  | { type: 'MARKER_OWNED'; id: string; owner: Side | null; shift?: Side }
+  /** Supply Run: the Resources a model carries now. */
+  | { type: 'MODEL_CARGO'; id: string; resources: number; text: string }
   /** A model takes a Treasure: from a Cache it unlocked (which stays, opened) or loot lying on the ground. */
   | { type: 'TREASURE_TAKEN'; id: string; marker: string }
   | { type: 'MODEL_LEFT'; id: string }

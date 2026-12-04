@@ -2925,7 +2925,19 @@
       "trait": "Trait",
       "art": "Combat Art",
       "spellcraft": "Spellcraft"
-    }
+    },
+    "interactTake": "Przejmij: {name}",
+    "interactNeutral": "Zneutralizuj: {name}",
+    "interactVine": "Przejmij: {name} (1 Mana)",
+    "interactMove": "Przesuń: {name} (do 6″)",
+    "interactLoot": "Zabierz Resources ({name})",
+    "interactPickRes": "Podnieś Resources",
+    "interactDeposit": "Zdeponuj Resources w Cache ({n})",
+    "carriesResources": "Niesie Resources: {n}",
+    "shiftCluesHint": "Koniec rundy: możesz przesunąć Clue, które kontrolował przeciwnik (do 6″, nie w teren). Możliwość znika przy pierwszej aktywacji.",
+    "prepSnails": "Ink Snails ({n}/2) kładzie:",
+    "prepPlaceSnail": "Połóż ślimaka w swojej strefie",
+    "hintAimMarker": "Kliknij miejsce, w którym ma leżeć znacznik. Esc anuluje."
   },
   "maps3d": {
     "title": "Mapy 3D",

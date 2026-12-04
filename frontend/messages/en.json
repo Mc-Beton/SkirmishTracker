@@ -2925,7 +2925,19 @@
       "trait": "Trait",
       "art": "Combat Art",
       "spellcraft": "Spellcraft"
-    }
+    },
+    "interactTake": "Take {name}",
+    "interactNeutral": "Make {name} Neutral",
+    "interactVine": "Take {name} (1 Mana)",
+    "interactMove": "Move {name} (up to 6″)",
+    "interactLoot": "Loot Resources ({name})",
+    "interactPickRes": "Pick up the Resources",
+    "interactDeposit": "Deposit Resources in the Cache ({n})",
+    "carriesResources": "Carries Resources: {n}",
+    "shiftCluesHint": "End of the round: you may move a Clue the opponent controlled (up to 6″, not into scenery). The chance is gone with the first Activation.",
+    "prepSnails": "Ink Snails ({n}/2), placed by:",
+    "prepPlaceSnail": "Put a Snail in your zone",
+    "hintAimMarker": "Click where the token should lie. Esc to cancel."
   },
   "maps3d": {
     "title": "3D maps",

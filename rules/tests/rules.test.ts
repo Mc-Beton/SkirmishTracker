@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_POINTS, defaultTerrain, deploySpot, FACTIONS, profilesOf, randomParty } from '../../frontend/src/lib/eld/content.ts';
 import { areaOf, areaVictims, artOptions, attackOptions, bestArt, confront, formationArm, gap, immuneTo, moraleOf, isTargetless, planAttack, reactiveTemplate, pointTarget, resolveAction, UNARMED_INDEX, weaponAt } from '../../frontend/src/lib/eld/combat.ts';
-import { apply, canStartGame, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
+import { apply, canStartGame, snailDue, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
 import { engagers, sight } from '../../frontend/src/lib/eld/los.ts';
 import { baseRadius, heightProfile, inShallowWater, checkPath, checkPlacement, circleHitsPolygon, edgeDistance, facingTo, moveCost, pointInPolygon, rect, segmentDistance, onShelf, shelfHidden, shelfPlacement, surfaceAt } from '../../frontend/src/lib/eld/geometry.ts';
 import { limitIn, PARTY_FACTIONS, partyPoints, partyProblems, recruitPool } from '../../frontend/src/lib/eld/party.ts';
@@ -851,7 +851,7 @@ function questGame(quest: string): TableState {
 }
 
 test('Quest and Scheme data', () => {
-  assert.deepEqual(QUESTS.map((q) => q.code), ['open-hostilities', 'awaiting-reinforcements', 'treasure-hunt']);
+  assert.deepEqual(QUESTS.map((q) => q.code), ['open-hostilities', 'awaiting-reinforcements', 'treasure-hunt', 'supply-run', 'magic-stones', 'quarter-war', 'clue-trail', 'snail-chase', 'toxic-infestation']);
   assert.equal(SCHEMES.length, 25);
   assert.equal(new Set(SCHEMES.map((x) => x.code)).size, 25);
   for (const f of FACTIONS) {
@@ -3100,8 +3100,9 @@ test('Quest tokens never lie inside scenery on any built-in map', () => {
       assert.equal(s.markers.length, quest.markers.length);
       for (const k of s.markers.filter((x) => x.kind)) {
         assert.equal(s.terrain.some((t) => t.kind === 'obstacle' && circleHitsPolygon(k, 0.5, t.shape)), false, `${def.id}: ${k.id} is inside scenery`);
-        // Only along the centre line: both players stay equally far from it.
-        assert.equal(k.y, 18, `${def.id}: ${k.id} left the centre line`);
+        // Only sideways, along its own line: both players stay equally far from it.
+        const line = Math.round(36 * quest.markers.find((x) => x.id === k.id)!.at.y * 100) / 100;
+        assert.equal(k.y, line, `${def.id}: ${k.id} left its line`);
       }
       const obelisk = s.markers.find((x) => x.id === 'obelisk');
       if (obelisk) assert.deepEqual([obelisk.x, obelisk.y], [18, 18]);
@@ -3433,4 +3434,160 @@ test('the Phases of a turn: Strategic, Upkeep and Tactical, End; a Recovery Chec
   // The first Activation of a turn ends its Strategic Phase by itself.
   ev = run(s, { type: 'ACTIVATE', id: 'b2' });
   assert.deepEqual([ev[0]!.type, s.step], ['PHASE_STARTED', 'tactical']);
+});
+
+// ---- the Competitive Quests of Season 2 ----
+
+/** A started game of a Quest on a bare table: Blue Clan Champion a1 (23 pts) and Bushi a2, Red Citadel Guard b1 and Flameshaper b2. Blue begins. */
+function season(quest: string, corner = false): TableState {
+  const s = emptyState('q');
+  apply(s, { type: 'TABLE_CREATED', name: 'T', width: 36, height: 36, deployDepth: corner ? 9 : 8, ...(corner ? { deploy: 'corner' as const } : {}), terrain: [], quest, seq: 1, ts: 0, side: null, by: 'Table' });
+  run(s, add('sog-clan-champion', corner ? 32 : 16, corner ? 32 : 30));
+  run(s, add('sog-bushi-attendant', corner ? 30 : 20, corner ? 33 : 30));
+  run(s, add('hel-citadel-guard', corner ? 4 : 16, corner ? 4 : 6, 1));
+  run(s, add('hel-flameshaper', corner ? 6 : 20, corner ? 3 : 6, 1));
+  for (const side of [0, 1] as Side[]) s.schemes[side] = { ...s.schemes[side], drawn: 2, kept: true };
+  return s;
+}
+const begin = (s: TableState): void => {
+  let i = 0;
+  const rolls = [20, 1];
+  run(s, { type: 'READY' }, { d20: () => rolls[i++]! });
+  assert.deepEqual([s.phase, s.active], ['playing', 0]);
+};
+const round = (s: TableState): void => {
+  run(s, { type: 'END_TURN' });
+  run(s, { type: 'END_TURN' });
+};
+/** The activated model Interacts with a token it is put next to. */
+const interact = (s: TableState, id: string, marker: string, at?: { x: number; y: number }): string => {
+  const k = s.markers.find((x) => x.id === marker)!;
+  run(s, { type: 'MOVE_MODEL', id, x: k.x, y: k.y + (model(s, id).side === 0 ? 1.1 : -1.1), free: true });
+  run(s, { type: 'ACTIVATE', id });
+  const result = code(() => run(s, { type: 'ACTION', action: 'interact', marker, ...(at ? { at } : {}) }));
+  if (s.activation) run(s, { type: 'END_ACTIVATION' });
+  return result;
+};
+
+test('Magic Stones: taken and made Neutral by Interact, scored at the end of rounds 2 and 4', () => {
+  const s = season('magic-stones');
+  begin(s);
+  assert.deepEqual(s.markers.map((k) => [k.id, k.x, k.y, k.kind]), [['stone-1', 9, 18, 'objective'], ['stone-2', 18, 18, 'objective'], ['stone-3', 27, 18, 'objective']]);
+  assert.equal(interact(s, 'a1', 'stone-1'), 'NO_ATTACK', 'not in round 1');
+  round(s);
+  assert.equal(interact(s, 'a1', 'stone-1'), 'OK');
+  assert.equal(interact(s, 'a2', 'stone-2'), 'OK');
+  assert.deepEqual(s.markers.map((k) => k.owner), [0, 0, undefined]);
+  run(s, { type: 'END_TURN' });
+  // Red makes one of them Neutral again.
+  assert.equal(interact(s, 'b1', 'stone-2'), 'OK');
+  assert.equal(s.markers[1]!.owner, undefined);
+  run(s, { type: 'END_TURN' });
+  assert.deepEqual([s.round, s.vp, s.markers.map((k) => k.owner)], [3, [2, 0], [undefined, undefined, undefined]], '2 VP for the one Stone, then all Neutral');
+  round(s);
+  assert.deepEqual(s.vp, [2, 0], 'nothing at the end of round 3');
+});
+
+test('Quarter War: Stronger Presence and holding a Quarter alone, from round 2; the ceasefire', () => {
+  const s = season('quarter-war', true);
+  begin(s);
+  round(s);
+  assert.deepEqual([s.round, s.vp], [2, [0, 0]], 'nothing in round 1');
+  // Blue alone in Quarter 3 (bottom right): Presence + alone. Red alone in Quarter 1 (top left): the same.
+  // The Bushi stands across the line between two Quarters: it is in neither.
+  run(s, { type: 'MOVE_MODEL', id: 'a2', x: 18, y: 30, free: true });
+  round(s);
+  assert.deepEqual(s.vp, [2, 2]);
+  // The Champion (23 pts) walks into Red's Quarter: Stronger Presence against 18 + 15 there fails, nobody holds it alone.
+  run(s, { type: 'MOVE_MODEL', id: 'a1', x: 10, y: 10, free: true });
+  round(s);
+  assert.deepEqual(s.vp, [2, 3], 'Red: Stronger Presence in Quarter 1 only; Blue has nobody fully within a Quarter of its own');
+  // Ceasefire: an Attack in round 1 costs 4 VP.
+  const t = season('quarter-war', true);
+  begin(t);
+  run(t, { type: 'MOVE_MODEL', id: 'b1', x: 32, y: 30.7, free: true });
+  run(t, { type: 'ACTIVATE', id: 'a1' });
+  run(t, { type: 'ACTION', action: 'attack', weapon: 1, target: 'b1' }, { d20: () => 20 });
+  assert.deepEqual(t.vp, [-4, 0]);
+});
+
+test('Clue Trail: 1 VP a round for each Clue; afterwards the other player may move it 6"', () => {
+  const s = season('clue-trail');
+  begin(s);
+  assert.deepEqual(s.markers.map((k) => k.x), [6, 14, 22, 30]);
+  round(s);
+  assert.equal(interact(s, 'a1', 'clue-2'), 'OK');
+  round(s);
+  assert.deepEqual([s.vp, s.markers[1]!.owner, s.markers[1]!.shift], [[1, 0], undefined, 1]);
+  assert.equal(code(() => run(s, { type: 'SHIFT_MARKER', id: 'clue-2', x: 14, y: 10 }, { side: 0, solo: false })), 'NOT_YOURS');
+  assert.equal(code(() => run(s, { type: 'SHIFT_MARKER', id: 'clue-2', x: 14, y: 10 }, { side: 1, solo: false })), 'NO_ATTACK', '8" is too far');
+  run(s, { type: 'SHIFT_MARKER', id: 'clue-2', x: 14, y: 12.5 }, { side: 1, solo: false });
+  assert.deepEqual([s.markers[1]!.y, s.markers[1]!.shift], [12.5, undefined]);
+  assert.equal(code(() => run(s, { type: 'SHIFT_MARKER', id: 'clue-2', x: 14, y: 12 }, { side: 1, solo: false })), 'NO_MARKER', 'once');
+});
+
+test('Snail Chase: the Ink Snails are placed before deployment, driven by Interact, scored across the line', () => {
+  const s = season('snail-chase');
+  let i = 0;
+  const rolls = [20, 1];
+  run(s, { type: 'READY' }, { d20: () => rolls[i++]!, prep: 'wait' });
+  run(s, { type: 'PREP_TAKE', take: 'order' });
+  run(s, { type: 'PREP_FIRST', first: 0 });
+  run(s, { type: 'PREP_SIDE', far: false, mode: 'party' });
+  assert.equal(snailDue(s), 0);
+  assert.equal(canStartGame(s), false);
+  assert.equal(code(() => run(s, { type: 'PLACE_SNAIL', x: 10, y: 4 }, { side: 1, solo: false })), 'NOT_YOUR_DEPLOY');
+  assert.equal(code(() => run(s, { type: 'PLACE_SNAIL', x: 10, y: 20 }, { side: 0, solo: false })), 'ZONE');
+  run(s, { type: 'PLACE_SNAIL', x: 10, y: 29 }, { side: 0, solo: false });
+  run(s, { type: 'PLACE_SNAIL', x: 26, y: 29 }, { side: 0, solo: false });
+  run(s, { type: 'PLACE_SNAIL', x: 10, y: 7 }, { side: 1, solo: false });
+  run(s, { type: 'PLACE_SNAIL', x: 26, y: 7 }, { side: 1, solo: false });
+  assert.equal(snailDue(s), null);
+  run(s, { type: 'DEPLOY_DONE', side: 0 });
+  run(s, { type: 'DEPLOY_DONE', side: 1 });
+  run(s, { type: 'START_GAME' });
+  assert.equal(s.phase, 'playing');
+  round(s);
+  // Blue drives its first Snail 6" up the field, three times over the game it would cross; put it by the line for the test.
+  assert.equal(interact(s, 'a1', 'snail-0-1', { x: 10, y: 20 }), 'NO_ATTACK', '9" is too far');
+  assert.equal(interact(s, 'a1', 'snail-0-1', { x: 10, y: 23.5 }), 'OK');
+  s.markers.find((k) => k.id === 'snail-0-1')!.y = 17.4;
+  s.markers.find((k) => k.id === 'snail-0-2')!.y = 7;
+  round(s);
+  assert.deepEqual(s.vp, [3, 0], 'one across the line, one of them in the opponent\'s zone as well');
+});
+
+test('Supply Run: Resources are looted, dropped, picked up and deposited for 2 VP', () => {
+  const s = season('supply-run');
+  begin(s);
+  assert.deepEqual(s.markers.map((k) => [k.kind, k.owner]), [['pile', undefined], ['pile', undefined], ['depot', 0], ['depot', 1]]);
+  round(s);
+  assert.equal(interact(s, 'a1', 'pile-1'), 'OK');
+  assert.equal(model(s, 'a1').resources, 1);
+  assert.equal(interact(s, 'a2', 'depot-0'), 'NO_ATTACK', 'the Bushi carries nothing');
+  // The carrier goes down: the Resources lie by it, and the Bushi picks them up and brings them home.
+  for (let n = 0; n < 3; n++) run(s, { type: 'WOUND', id: 'a1' });
+  const loot = s.markers.find((k) => k.kind === 'resources')!;
+  assert.ok(loot && !model(s, 'a1').resources);
+  round(s);
+  assert.equal(interact(s, 'a2', loot.id), 'OK');
+  assert.equal(interact(s, 'a2', 'depot-1'), 'NO_ATTACK', "not the opponent's Cache");
+  round(s);
+  assert.equal(interact(s, 'a2', 'depot-0'), 'OK');
+  assert.deepEqual([s.vp, model(s, 'a2').resources], [[2, 0], undefined]);
+});
+
+test('Toxic Infestation: a Vine costs 1 Mana, scores 1 VP a round, creeps 5" to the centre and is Neutral again', () => {
+  const s = season('toxic-infestation', true);
+  begin(s);
+  assert.deepEqual(s.markers.map((k) => [k.x, k.y]), [[31, 5], [5, 31]]);
+  round(s);
+  assert.equal(interact(s, 'a1', 'vine-2'), 'NO_ATTACK', 'no Mana');
+  model(s, 'a1').mana = 1;
+  assert.equal(interact(s, 'a1', 'vine-2'), 'OK');
+  assert.deepEqual([s.markers[1]!.owner, model(s, 'a1').mana], [0, 0]);
+  round(s);
+  const vine = s.markers[1]!;
+  assert.deepEqual([s.vp, vine.owner], [[1, 0], undefined]);
+  assert.ok(Math.abs(Math.hypot(vine.x - 5, vine.y - 31) - 5) < 0.02, `${vine.x},${vine.y}`);
 });

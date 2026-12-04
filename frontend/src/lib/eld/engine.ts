@@ -154,11 +154,18 @@ export const prepChooser = (prep: Prep, what: 'side' | 'order'): Side => (prep.t
 /** Models of a side that still stand on its shelf. */
 export const onShelfOf = (state: TableState, side: Side): Model[] => state.models.filter((m) => m.side === side && onShelf(state, m) !== null);
 
+/** Snail Chase: whose Ink Snail is placed next (the 1st Player's two, then the other player's), or null when all four lie. */
+export function snailDue(state: TableState): Side | null {
+  if (state.quest !== 'snail-chase' || state.prep?.stage !== 'deploy') return null;
+  const count = (side: Side) => state.markers.filter((k) => k.kind === 'snail' && k.owner === side).length;
+  return count(state.first) < 2 ? state.first : count(other(state.first)) < 2 ? other(state.first) : null;
+}
+
 /** Is everything ready for the game to begin: the sides are chosen and every model stands on the table? */
 export function canStartGame(state: TableState): boolean {
   const p = state.prep;
   if (state.phase !== 'setup' || !p || p.stage !== 'deploy') return false;
-  if (onShelfOf(state, 0).length + onShelfOf(state, 1).length > 0) return false;
+  if (onShelfOf(state, 0).length + onShelfOf(state, 1).length > 0 || snailDue(state) !== null) return false;
   return p.mode !== 'party' || (!!p.done && p.done[0] && p.done[1]);
 }
 
@@ -169,6 +176,7 @@ export function canStartGame(state: TableState): boolean {
 function deployProblem(state: TableState, model: Model): MoveCheck | null {
   const p = state.prep;
   if (!p || p.stage !== 'deploy') return no('NOT_YET', 'Deployment begins after the roll-off, once the side of the table and the turn order are chosen');
+  if (snailDue(state) !== null) return no('SNAILS_FIRST', 'The Ink Snails are placed before the models are deployed');
   if (p.turn !== undefined && p.turn !== model.side) return no('NOT_YOUR_DEPLOY', `${SIDE_NAME[p.turn]} deploys now`);
   if (p.mode === 'party' && p.done?.[model.side]) return no('DEPLOYED', `${SIDE_NAME[model.side]} has finished deploying`);
   if (p.mode === 'alternate' && onShelf(state, model) === null) return no('DEPLOYED', `${model.name} is deployed: the models are placed one after the other`);
@@ -418,7 +426,7 @@ function resolveEvents(state: TableState, ctx: DecideContext, action: 'attack' |
     out.push({ type: 'TERRAIN_ADDED', piece: { id: `h${state.round}${state.active}-${active.id}-${state.terrain.length}-${state.log.length}`, kind: 'area', env: 'magic', name: HAZE, shape: ngon(target.x, target.y, tpl && tpl.shape === 'circle' ? tpl.r : ZONE_RADIUS, 24), height: 0, caster: active.id, until: active.side === 0 ? 'blue' : 'red' } });
   }
   // Awaiting Reinforcements: attacking in round 1 breaks the ceasefire.
-  if (state.quest === 'awaiting-reinforcements' && state.round === 1) {
+  if (questByCode(state.quest)?.ceasefire && state.round === 1) {
     // Summoned models may be targeted and damaged without the penalty (Season 2); what they do themselves still counts.
     const spared = (m: Model | undefined): boolean => !m || isSummoned(m);
     const hurt = (side: Side): boolean => res.dealt.some((d) => d.wounds > 0 && state.models.some((m) => m.id === d.by && m.side === side) && !spared(state.models.find((m) => m.id === d.to && m.side !== side)));
@@ -1778,8 +1786,77 @@ export function tokenSpot(terrain: TerrainPiece[], width: number, height: number
   return at;
 }
 
+/** Can a token of the Quest be moved to this spot: on the table, not inside scenery, not further than `far` inches? */
+function markerSpotProblem(state: TableState, k: Marker, to: Pt, far: number): string | null {
+  if (dist(k, to) > far + 0.011) return `${k.name} moves up to ${far}" – that is ${dist(k, to).toFixed(1)}"`;
+  if (to.x < MARKER_RADIUS || to.y < MARKER_RADIUS || to.x > state.width - MARKER_RADIUS || to.y > state.height - MARKER_RADIUS) return 'That spot is off the table';
+  if (state.terrain.some((t) => t.kind === 'obstacle' && (pointInPolygon(to, t.shape) || circleHitsPolygon(to, MARKER_RADIUS * 0.6, t.shape)))) return 'A token cannot be moved inside scenery';
+  return null;
+}
+
+/** The Competitive Quests of Season 2 that score at the end of the round (WarBracket). */
+function seasonRoundScoring(state: TableState): EventBody[] {
+  const out: EventBody[] = [];
+  const quest = state.quest;
+  const mine = (side: Side) => state.markers.filter((k) => k.owner === side);
+  const neutral = (kinds: string[], shift = false): void => {
+    for (const k of state.markers) if (k.kind && kinds.includes(k.kind) && k.owner !== undefined) out.push({ type: 'MARKER_OWNED', id: k.id, owner: null, ...(shift ? { shift: other(k.owner) } : {}) });
+  };
+  if (quest === 'quarter-war' && state.round >= 2) {
+    const cx = state.width / 2;
+    const cy = state.height / 2;
+    const quarters = [{ n: 1, x0: 0, y0: 0 }, { n: 2, x0: cx, y0: 0 }, { n: 3, x0: cx, y0: cy }, { n: 4, x0: 0, y0: cy }];
+    const got: [string[], string[]] = [[], []];
+    for (const q of quarters) {
+      // A model is within a Quarter only when its whole base is.
+      const inside = ([0, 1] as const).map((side) => state.models.filter((m) => {
+        const r = baseRadius(m.size);
+        return m.side === side && standing(m) && m.x - r >= q.x0 - 1e-6 && m.x + r <= q.x0 + cx + 1e-6 && m.y - r >= q.y0 - 1e-6 && m.y + r <= q.y0 + cy + 1e-6;
+      }));
+      const presence = inside.map((list) => list.reduce((sum, m) => sum + (profileById(m.profileId)?.cost ?? 0), 0));
+      for (const side of [0, 1] as const) {
+        const foe = other(side);
+        if (presence[side]! > presence[foe]!) got[side].push(`Quarter ${q.n}: Stronger Presence ${presence[side]} vs ${presence[foe]} pts`);
+        if (inside[side]!.length > 0 && inside[foe]!.length === 0) got[side].push(`Quarter ${q.n}: held alone`);
+      }
+    }
+    for (const side of [0, 1] as const) if (got[side].length) out.push({ type: 'QUEST_SCORED', team: side, delta: got[side].length, text: `round ${state.round} – ${got[side].join('; ')}` });
+  }
+  if (quest === 'magic-stones' && (state.round === 2 || state.round === 4)) {
+    for (const side of [0, 1] as const) if (mine(side).length) out.push({ type: 'QUEST_SCORED', team: side, delta: 2 * mine(side).length, text: `round ${state.round} – controls ${mine(side).map((k) => k.name).join(', ')}` });
+    neutral(['objective']);
+  }
+  if (quest === 'clue-trail' && state.round >= 2) {
+    for (const side of [0, 1] as const) if (mine(side).length) out.push({ type: 'QUEST_SCORED', team: side, delta: mine(side).length, text: `round ${state.round} – controls ${mine(side).map((k) => k.name).join(', ')}` });
+    neutral(['objective'], true);
+  }
+  if (quest === 'toxic-infestation' && state.round >= 2) {
+    for (const side of [0, 1] as const) if (mine(side).length) out.push({ type: 'QUEST_SCORED', team: side, delta: mine(side).length, text: `round ${state.round} – controls ${mine(side).map((k) => k.name).join(', ')}` });
+    // A Controlled Vine creeps 5" towards the middle of the field, then it is Neutral again.
+    const centre = { x: state.width / 2, y: state.height / 2 };
+    for (const k of state.markers) {
+      if (k.kind !== 'vine' || k.owner === undefined) continue;
+      const d = dist(k, centre);
+      const step = Math.min(5, d);
+      if (step > 0.01) out.push({ type: 'MARKER_MOVED', id: k.id, x: round2(k.x + ((centre.x - k.x) / d) * step), y: round2(k.y + ((centre.y - k.y) / d) * step) });
+    }
+    neutral(['vine']);
+  }
+  if (quest === 'snail-chase') {
+    for (const side of [0, 1] as const) {
+      const snails = state.markers.filter((k) => k.kind === 'snail' && k.owner === side);
+      // Blue starts at the bottom edge: across the centre line is above it.
+      const across = snails.filter((k) => (side === 0 ? k.y + MARKER_RADIUS <= state.height / 2 + 1e-6 : k.y - MARKER_RADIUS >= state.height / 2 - 1e-6));
+      const deep = snails.filter((k) => (side === 0 ? k.y + MARKER_RADIUS <= state.deployDepth + 1e-6 : k.y - MARKER_RADIUS >= state.height - state.deployDepth - 1e-6));
+      if (across.length) out.push({ type: 'QUEST_SCORED', team: side, delta: across.length + deep.length, text: `round ${state.round} – ${across.length} Ink Snail${across.length === 1 ? '' : 's'} across the centre line${deep.length ? `, ${deep.length} in the opponent's Deployment Zone` : ''}` });
+    }
+  }
+  return out;
+}
+
 /** Awaiting Reinforcements: who holds the Obelisk at the end of the round. */
 function roundScoring(state: TableState): EventBody[] {
+  if (state.quest !== 'awaiting-reinforcements') return seasonRoundScoring(state);
   const obelisk = state.markers.find((k) => k.id === 'obelisk');
   if (state.quest !== 'awaiting-reinforcements' || !obelisk || state.round < 2) return [];
   const near = ([0, 1] as const).map((side) => state.models.filter((m) => m.side === side && standing(m) && dist(m, obelisk) + baseRadius(m.size) - MARKER_RADIUS <= obelisk.radius + 0.06));
@@ -2195,6 +2272,30 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
       if (left.length > 0) fail('ON_SHELF', `${left.length} of ${SIDE_NAME[side]}'s models ${left.length === 1 ? 'is' : 'are'} still on the shelf`);
       return [{ type: 'DEPLOY_FINISHED', seat: side }];
     }
+    case 'PLACE_SNAIL': {
+      const p = state.prep;
+      if (state.quest !== 'snail-chase' || state.phase !== 'setup' || !p || p.stage !== 'deploy') fail('NOT_NOW', 'Ink Snails are placed once the sides are chosen, before deploying');
+      const due = snailDue(state) ?? fail('NOT_NOW', 'All four Ink Snails are placed');
+      const side = ctx.solo ? due : ctx.side;
+      if (side !== due) fail('NOT_YOUR_DEPLOY', `${SIDE_NAME[due]} places its Ink Snails now`);
+      const at = { x: round2(num(cmd.x, 0, state.width, 'x')), y: round2(num(cmd.y, 0, state.height, 'y')) };
+      const inZone = side === 0 ? at.y - MARKER_RADIUS >= state.height - state.deployDepth - 1e-6 : at.y + MARKER_RADIUS <= state.deployDepth + 1e-6;
+      if (!inZone || at.x < MARKER_RADIUS || at.x > state.width - MARKER_RADIUS || at.y < MARKER_RADIUS || at.y > state.height - MARKER_RADIUS) fail('ZONE', 'An Ink Snail starts fully within your Deployment Zone');
+      if (state.terrain.some((t) => t.kind === 'obstacle' && pointInPolygon(at, t.shape))) fail('TERRAIN', 'Not inside scenery');
+      if (state.markers.some((k) => dist(k, at) < 2 * MARKER_RADIUS)) fail('MODEL', 'Another token lies there');
+      const n = state.markers.filter((k) => k.kind === 'snail' && k.owner === side).length + 1;
+      return [{ type: 'MARKER_ADDED', marker: { id: `snail-${side}-${n}`, name: `Ink Snail ${n} (${SIDE_NAME[side]})`, x: at.x, y: at.y, radius: 0, kind: 'snail', owner: side } }];
+    }
+    case 'SHIFT_MARKER': {
+      if (state.phase !== 'playing') fail('NOT_STARTED', 'The game has not started yet');
+      const k = state.markers.find((x) => x.id === cmd.id && x.shift !== undefined) ?? fail('NO_MARKER', 'That marker cannot be moved now');
+      const side = ctx.solo ? k.shift! : ctx.side;
+      if (side !== k.shift) fail('NOT_YOURS', `${SIDE_NAME[k.shift!]} may move that marker`);
+      const to = { x: round2(num(cmd.x, 0, state.width, 'x')), y: round2(num(cmd.y, 0, state.height, 'y')) };
+      const bad = markerSpotProblem(state, k, to, 6);
+      if (bad) fail('NO_ATTACK', bad);
+      return [{ type: 'MARKER_MOVED', id: k.id, x: to.x, y: to.y }, { type: 'MARKER_OWNED', id: k.id, owner: null }];
+    }
     case 'START_GAME': {
       const p = state.prep ?? fail('NO_PREP', 'The roll-off comes first');
       if (state.phase !== 'setup') fail('STARTED', 'The game has already started');
@@ -2313,6 +2414,7 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
         const seenBy = a.seen ? new Set(a.seen) : undefined;
         const lines: { text: string; dice?: DiceResult }[] = [];
         const extra: EventBody[] = [];
+        const spent: { id: string; spent: number }[] = [];
         if (cmd.action === 'perceive') {
           if (k.kind !== 'intrigue') fail('NO_ATTACK', 'Perceive reveals an Intrigue token');
           const stats = modelStats(active);
@@ -2344,6 +2446,41 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
               lines.push({ text: `${active.name} works on the Cache: 1d20 vs AG ${ag}${bonus ? ' (+3 Class Bonus)' : ''} – ${roll.successes ? 'unlocked, it takes the Treasure' : 'failed'}`, dice: roll });
               if (roll.successes) extra.push({ type: 'TREASURE_TAKEN', id: active.id, marker: k.id }, { type: 'QUEST_SCORED', team: active.side, delta: 1, text: `${active.name} unlocked a Cache` });
             }
+          } else if (k.kind === 'objective' || k.kind === 'vine' || k.kind === 'snail' || k.kind === 'pile' || k.kind === 'depot' || k.kind === 'resources') {
+            // The Competitive Quests of Season 2.
+            if (isSummoned(active)) fail('NO_ATTACK', 'Summoned models may not Interact with the tokens of the Quest');
+            if (state.round < 2 && k.kind !== 'depot' && k.kind !== 'resources') fail('NO_ATTACK', `${k.name} cannot be Interacted with in round 1`);
+            if (k.kind === 'objective' || k.kind === 'vine') {
+              if (k.owner !== undefined) {
+                lines.push({ text: `${active.name} Interacts with ${k.name}: it is Neutral again` });
+                extra.push({ type: 'MARKER_OWNED', id: k.id, owner: null });
+              } else {
+                if (k.kind === 'vine') {
+                  if (manaPool(state, active) < 1) fail('NO_ATTACK', `Taking a Toxic Vine costs 1 Mana – ${active.name} has none`);
+                  spent.push(...manaBill(state, active, 1));
+                }
+                lines.push({ text: `${active.name} Interacts with ${k.name}${k.kind === 'vine' ? ' (1 Mana)' : ''}: ${SIDE_NAME[active.side]} controls it` });
+                extra.push({ type: 'MARKER_OWNED', id: k.id, owner: active.side });
+              }
+            } else if (k.kind === 'snail') {
+              const to = isPt(cmd.at) ? { x: round2(num(cmd.at.x, 0, state.width, 'x')), y: round2(num(cmd.at.y, 0, state.height, 'y')) } : fail('BAD_VALUE', 'Say where the Ink Snail goes');
+              const bad = markerSpotProblem(state, k, to, 6);
+              if (bad) fail('NO_ATTACK', bad);
+              lines.push({ text: `${active.name} drives ${k.name} ${dist(k, to).toFixed(1)}"` });
+              extra.push({ type: 'MARKER_MOVED', id: k.id, x: to.x, y: to.y });
+            } else if (k.kind === 'pile') {
+              lines.push({ text: `${active.name} loots Resources from ${k.name}` });
+              extra.push({ type: 'MODEL_CARGO', id: active.id, resources: (active.resources ?? 0) + 1, text: `${active.name} carries Resources` });
+            } else if (k.kind === 'resources') {
+              lines.push({ text: `${active.name} picks up the Resources` });
+              extra.push({ type: 'MARKER_REMOVED', id: k.id }, { type: 'MODEL_CARGO', id: active.id, resources: (active.resources ?? 0) + 1, text: `${active.name} carries Resources` });
+            } else {
+              if (k.owner !== active.side) fail('NO_ATTACK', 'That is the other player\'s Cache');
+              const n = active.resources ?? 0;
+              if (n < 1) fail('NO_ATTACK', `${active.name} carries no Resources`);
+              lines.push({ text: `${active.name} deposits ${n === 1 ? 'its Resources' : `${n} Resources`} in the Cache` });
+              extra.push({ type: 'MODEL_CARGO', id: active.id, resources: 0, text: `${active.name} has deposited its Resources` }, { type: 'QUEST_SCORED', team: active.side, delta: 2 * n, text: `${n === 1 ? 'Resources' : `${n} Resources`} deposited` });
+            }
           } else fail('NO_ATTACK', k.kind === 'intrigue' ? 'Reveal the Intrigue token first' : 'This Cache has already been unlocked');
         }
         // Reactions against the model are resolved as with any other Action.
@@ -2351,7 +2488,8 @@ function decideCore(state: TableState, cmd: Command, ctx: DecideContext): EventB
         const res = resolveAction(world, world.models.find((x) => x.id === active.id) ?? active, 'nothing', 0, null, NO_MODS, a.reactions, ctx.d20, a.moved, { seen: seenBy });
         const sigil = extra.filter((e) => e.type === 'EFFECT' || e.type === 'MARKER_SET');
         const rest = extra.filter((e) => e.type !== 'EFFECT' && e.type !== 'MARKER_SET');
-        return [...sigil, { type: 'ACTION_RESOLVED', action: cmd.action, lines: [...lines, ...res.lines], results: res.results, used: res.used, dealt: res.dealt, ...(res.mana.length ? { mana: res.mana } : {}), ...kitOf(res) }, ...rest];
+        const mana = [...spent, ...res.mana];
+        return [...sigil, { type: 'ACTION_RESOLVED', action: cmd.action, lines: [...lines, ...res.lines], results: res.results, used: res.used, dealt: res.dealt, ...(mana.length ? { mana } : {}), ...kitOf(res) }, ...rest];
       }
       if (hasEnchant(active, 'Deep Freeze') && cmd.action !== 'nothing') fail('CANNOT_ACT', `${active.name} is in a Deep Freeze: it can only declare Nothing`);
       if (a.special && cmd.action !== 'nothing') fail('RAN', `${active.name} declared ${a.special === 'climb' ? 'Climb' : 'Jump'} (a Special Movement): it can only declare Nothing`);
@@ -2831,7 +2969,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
         const at = { x: round2(ev.width * k.at.x), y: round2(ev.height * k.at.y) };
         // The Obelisk is where the map has it (often on a dais); a token has to lie where a model can get to it.
         const spot = k.kind ? tokenSpot(ev.terrain, ev.width, ev.height, at) : at;
-        return { id: k.id, name: k.name, x: spot.x, y: spot.y, radius: k.radius, ...(k.kind ? { kind: k.kind } : {}) };
+        return { id: k.id, name: k.name, x: spot.x, y: spot.y, radius: k.radius, ...(k.kind ? { kind: k.kind } : {}), ...(k.owner !== undefined ? { owner: k.owner } : {}) };
       });
       log('info', `Table "${ev.name}" created${state.quest ? ` – Quest: ${questByCode(state.quest)?.name ?? state.quest}` : ''}`);
       break;
@@ -3048,6 +3186,12 @@ function applyCore(state: TableState, ev: GameEvent): void {
         if (t.model) t.model = { ...t.model, ...flip(t.model), turn: (t.model.turn + 180) % 360 };
       }
       for (const k of state.markers) Object.assign(k, flip(k));
+      // Each player's Cache (Supply Run) stays at the edge of that player's own zone.
+      for (const k of state.markers) {
+        if (k.kind !== 'depot' || k.owner === undefined) continue;
+        k.owner = other(k.owner);
+        k.name = `Cache (${SIDE_NAME[k.owner]})`;
+      }
       state.turned = !state.turned;
       break;
     }
@@ -3110,7 +3254,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
       state.stratUsed = [];
       if (state.stratBlocked !== ev.active) state.stratBlocked = undefined;
       // Treasure Hunt: a player who begins a turn in Broken Morale plays the last turn of the Quest.
-      state.lastTurn = state.quest === 'treasure-hunt' && state.broken[ev.active];
+      state.lastTurn = (state.quest === 'treasure-hunt' || state.quest === 'supply-run') && state.broken[ev.active];
       if (state.lastTurn) log('turn', `${SIDE_NAME[ev.active]} is in Broken Morale: the Quest ends with this turn`);
       for (const m of state.models) {
         if (ev.rested.includes(m.id)) m.states = m.states.filter((s) => s !== 'Fatigued');
@@ -3125,6 +3269,8 @@ function applyCore(state: TableState, ev: GameEvent): void {
       state.activation = { id: m.id, moved: 0, reactions: {}, action: null, dodged: 0, seen: [], near: [], path: [{ x: m.x, y: m.y }] };
       if (ev.fled) state.activation.panic = ev.fled;
       state.acted = true;
+      // Clue Trail: the chance to move a Clue after the round is over once play goes on.
+      for (const k of state.markers) delete k.shift;
       notice(state, state.activation, m, m);
       log('turn', `${m.name} activates (${m.ap} AP left)`);
       if (ev.panic) log('combat', `${m.name} is Panicked: 1d20 vs M ${ev.panic.target} – ${ev.panic.successes ? 'it holds' : ev.fled === 'hold' ? 'failed: Engaged, it can only stay and Dodge' : 'failed: it Runs towards the nearest edge'}`, ev.panic);
@@ -3500,6 +3646,24 @@ function applyCore(state: TableState, ev: GameEvent): void {
         log('info', `${m.name} is no longer ${over.join(', ')}`);
       }
       break;
+    case 'MARKER_OWNED': {
+      const k = state.markers.find((x) => x.id === ev.id);
+      if (!k) break;
+      if (ev.owner === null) delete k.owner;
+      else k.owner = ev.owner;
+      if (ev.shift !== undefined) k.shift = ev.shift;
+      else delete k.shift;
+      log('turn', ev.owner === null ? `${k.name} is Neutral${ev.shift !== undefined ? ` – ${SIDE_NAME[ev.shift]} may move it up to 6"` : ''}` : `${SIDE_NAME[ev.owner]} controls ${k.name}`);
+      break;
+    }
+    case 'MODEL_CARGO': {
+      const m = find(ev.id);
+      if (!m) break;
+      if (ev.resources > 0) m.resources = ev.resources;
+      else delete m.resources;
+      log('turn', ev.text);
+      break;
+    }
     case 'MARKER_ADDED':
       state.markers.push({ ...ev.marker });
       log('info', `puts the token "${ev.marker.name}" on the table`);
@@ -3598,6 +3762,16 @@ function applyCore(state: TableState, ev: GameEvent): void {
     }
     log('turn', `${m.name} drops ${m.treasure === 1 ? 'the Treasure' : 'its Treasures'}`);
     delete m.treasure;
+  }
+  // Supply Run: so does a carrier of Resources.
+  for (const m of state.models) {
+    if (!m.resources || !isOut(m)) continue;
+    for (let i = 0; i < m.resources; i++) {
+      const off = (baseRadius(m.size) + MARKER_RADIUS) * (m.x > state.width / 2 ? -1 : 1);
+      state.markers.push({ id: `res-${ev.seq}-${m.id}-${i}`, name: 'Resources', x: round2(m.x + off), y: round2(Math.min(state.height - 0.6, Math.max(0.6, m.y + i * 1.1))), radius: 0, kind: 'resources' });
+    }
+    log('turn', `${m.name} drops its Resources`);
+    delete m.resources;
   }
   state.seq = ev.seq;
 }

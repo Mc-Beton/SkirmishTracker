@@ -443,6 +443,14 @@ Wybór przeciwnej strony stołu = zdarzenie `MAP_TURNED`: mapa (teren, znaczniki
 
 **Interfejs.** Panele boczne mogą się chować (przyciski w nagłówku, `wb.table.panels` w przeglądarce) i wysuwać po najechaniu. Karta figurki ma tabelę zdolności; kliknięcie otwiera treść zasady z odnośnikami do innych zasad (`lib/table/glossary.json` z `tools/make_glossary.py`, 117 haseł: stany, klasy, skille, traity, Combat Arts – dosłownie z podręcznika v1.6; Spellcrafty jako skróty stołu).
 
-**Jeszcze nie ma:** pozostałe misje Season 2 prowadzone przez stół (Supply Run, Magic Stones, Quarter War, Clue Trail, Snail Chase, Toxic Infestation), Hostile i ich tura, dosłowne treści czarów i ulepszeń. Strefy narożne są od 4.12.2026 jak na mapach Season 2: gracz 1 w prawym dolnym rogu, gracz 2 w lewym górnym (oba silniki, podgląd 2D/3D, szkice).
+**Misje Season 2 prowadzone przez stół** (`quests.ts`, `seasonRoundScoring`, gałąź `interact` w `engine.ts`; mapowanie kodów w `rules/mapping.ts`):
+- *Magic Stones* / *Clue Trail* – znaczniki `objective` z `owner`; Interact w kontakcie od 2. rundy przejmuje neutralny albo neutralizuje kontrolowany (`MARKER_OWNED`). Stones: 2 PZ na koniec 2. i 4. rundy, potem reset. Clues: 1 PZ co rundę, potem reset i przeciwnik może przesunąć znacznik o 6″ (`SHIFT_MARKER`, do pierwszej aktywacji).
+- *Quarter War* – na koniec rundy (od 2.) dla każdej ćwiartki: Stronger Presence i „sam w ćwiartce”; liczą się modele w całości w ćwiartce.
+- *Snail Chase* – po wyborze stron, przed rozstawieniem, każdy kładzie 2 ślimaki (`PLACE_SNAIL`, 1. Gracz pierwszy; `SNAILS_FIRST` blokuje rozstawianie). Interact od 2. rundy przesuwa dowolnego ślimaka o 6″ (`ACTION interact` z `at`). 1 PZ za ślimaka za linią środkową, +1 w strefie przeciwnika.
+- *Supply Run* – stosy `pile` (Interact od 2. rundy: `Model.resources`), własny `depot` (Interact: 2 PZ za każde Resources), wyłączony z walki nosiciel upuszcza je (`resources`). Koniec przy Broken Morale jak w Treasure Hunt.
+- *Toxic Infestation* – pnącza `vine`: przejęcie kosztuje 1 Manę; na koniec rundy 1 PZ, pnącze idzie 5″ do środka i wraca do neutralnego.
+- Zawieszenie broni w 1. rundzie (`QuestDef.ceasefire`): Awaiting Reinforcements, Quarter War, Clue Trail. Przywołane modele nie wchodzą w interakcję z żetonami misji.
 
-**Testy:** `cd rules; npm test` – 110 (w tym 10 nowych: Combat Art, osłona, Sweep czaru, okno kości przy Dodge, Dash, Recovery Check, wybory w sekwencji, szablon w reakcji, przygotowanie gry, fazy). `npx tsc --noEmit`, `npx eslint src/components/table src/lib/table`, `npm run test:table` – czyste. Nieuruchomione: `next build`, backend (`gradlew build`), sam stół w przeglądarce.
+**Jeszcze nie ma:** Hostile (strażnicy w Supply Run, Avatar w Toxic Infestation) i ich tura – silnik zna tylko dwie strony, a ~100 miejsc indeksuje tablice stroną, więc to osobny etap; środowisko Toxic 2″ wokół pnącza; PZ za Avatara wpisuje się ręcznie; dosłowne treści czarów i ulepszeń.
+
+**Testy:** `cd rules; npm test` – 116 (w tym 16 nowych: sześć misji Season 2, Combat Art, osłona, Sweep czaru, okno kości przy Dodge, Dash, Recovery Check, wybory w sekwencji, szablon w reakcji, przygotowanie gry, fazy). `npx tsc --noEmit`, `npx eslint src/components/table src/lib/table`, `npm run test:table` – czyste. Nieuruchomione: `next build`, backend (`gradlew build`), sam stół w przeglądarce.

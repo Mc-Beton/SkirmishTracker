@@ -622,6 +622,24 @@ export class TableScene {
         add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.55), solid(0xd9a441, 0x8a6a10, 0.4)), 0.5);
       } else if (k.kind === 'opened') {
         add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 0.5), solid(0x4a3b2c)), 0.15);
+      } else if (k.kind === 'objective' || k.kind === 'vine' || k.kind === 'snail' || k.kind === 'pile' || k.kind === 'depot' || k.kind === 'resources') {
+        // WarBracket, the Competitive Quests of Season 2: a disc in its player's colour (pale: Neutral) with a shape on it.
+        const tint = k.owner !== undefined ? SIDE_COLORS[k.owner] : k.kind === 'vine' ? 0x58c070 : k.kind === 'pile' || k.kind === 'resources' ? 0x33c6d8 : 0xd8d2c0;
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.12, 24), solid(tint, tint, 0.35)), 0.06);
+        const top = k.kind === 'objective' ? new THREE.OctahedronGeometry(0.34)
+          : k.kind === 'vine' ? new THREE.ConeGeometry(0.3, 0.9, 5)
+          : k.kind === 'snail' ? new THREE.SphereGeometry(0.33, 12, 8)
+          : k.kind === 'depot' ? new THREE.BoxGeometry(0.75, 0.45, 0.5)
+          : new THREE.DodecahedronGeometry(0.28);
+        add(new THREE.Mesh(top, solid(k.kind === 'objective' ? 0xe879f9 : k.kind === 'vine' ? 0x2f9a4c : k.kind === 'snail' ? 0xa78bfa : k.kind === 'depot' ? 0x8a5a2b : 0x7fe3ee, tint, 0.5)), k.kind === 'depot' ? 0.34 : 0.62);
+        this.markerLabel(k.owner !== undefined && k.kind !== 'depot' && k.kind !== 'snail' ? { ...k, name: `${k.name} ●` } : k, lift + 1.5);
+        if (k.kind === 'vine' && k.radius > 0) {
+          const ring = buildRing(0x58c070, 0.94, 1, 0.5);
+          ring.scale.setScalar(k.radius + 0.49);
+          ring.position.set(at.x, 0.03, at.z);
+          ring.visible = true;
+          this.markerGroup.add(ring);
+        }
       } else {
         // Loot on the ground.
         add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.3), solid(0xffd24a, 0xd9a400, 0.9)), 0.3);

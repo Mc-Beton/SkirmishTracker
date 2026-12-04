@@ -127,6 +127,12 @@ const QUEST: Record<string, string> = {
   TREASURE_HUNT: 'treasure-hunt',
   OPEN_HOSTILITIES: 'open-hostilities',
   AWAITING_REINFORCEMENTS: 'awaiting-reinforcements',
+  SUPPLY_RUN: 'supply-run',
+  MAGIC_STONES: 'magic-stones',
+  QUARTER_WAR: 'quarter-war',
+  CLUE_TRAIL: 'clue-trail',
+  SNAIL_CHASE: 'snail-chase',
+  TOXIC_INFESTATION: 'toxic-infestation',
 };
 
 export const questFor = (code: unknown): string | null => QUEST[String(code ?? '')] ?? null;

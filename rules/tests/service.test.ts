@@ -70,7 +70,8 @@ test('map shapes become terrain; only quests the engine runs are passed on', () 
   ]);
   assert.deepEqual(t.map((x) => `${x.kind}:${x.env}`), ['obstacle:ruin', 'area:forest', 'area:water']);
   assert.equal(questFor('TREASURE_HUNT'), 'treasure-hunt');
-  assert.equal(questFor('MAGIC_STONES'), null);
+  assert.equal(questFor('MAGIC_STONES'), 'magic-stones');
+  assert.equal(questFor('SOMETHING_ELSE'), null);
 });
 
 /** After the roll-off: the winner takes the turn order and goes first, the other keeps its side; both deploy, the game starts. */
@@ -158,6 +159,11 @@ test('corner deployment, tokens and conceding', () => {
   const token = s.markers.find((k) => k.kind === 'token')!;
   assert.equal(token.name, 'Stone');
   b.send({ type: 'MOVE_MARKER', id: token.id, x: 20, y: 18 }, 1);
+  // The table runs Quarter War itself now, so Ready takes a kept Scheme.
+  for (const side of [0, 1] as Side[]) {
+    b.send({ type: 'DRAW_SCHEMES' }, side);
+    b.send({ type: 'KEEP_SCHEME', code: b.hands[side]!.options[0]! }, side);
+  }
   b.send({ type: 'READY' }, 0);
   b.send({ type: 'READY' }, 1);
   // Both ready: each player rolls their die of the Initiative Check.

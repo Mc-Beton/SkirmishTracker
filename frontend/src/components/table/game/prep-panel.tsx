@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { canStartGame, onShelfOf, prepChooser } from "@/lib/eld/engine.ts";
+import { canStartGame, onShelfOf, prepChooser, snailDue } from "@/lib/eld/engine.ts";
 import type { Command, Side, TableState, TurnStep } from "@/lib/eld/types.ts";
 import { mayControl, type Viewer } from "@/lib/table/game-logic";
 import { SIDE_TEXT } from "./colors";
@@ -25,7 +25,7 @@ export function prepStep(st: TableState): PrepStep {
   return needScheme ? "scheme" : "ready";
 }
 
-export function PrepPanel({ st, viewer, t, sideName, send }: { st: TableState; viewer: Viewer; t: T; sideName: (s: Side) => string; send: (cmd: Command) => void }) {
+export function PrepPanel({ st, viewer, t, sideName, send, placingSnail, onPlaceSnail }: { st: TableState; viewer: Viewer; t: T; sideName: (s: Side) => string; send: (cmd: Command) => void; placingSnail: boolean; onPlaceSnail: () => void }) {
   const [far, setFar] = useState(false);
   const [mode, setMode] = useState<"party" | "alternate">("party");
   const step = prepStep(st);
@@ -87,6 +87,18 @@ export function PrepPanel({ st, viewer, t, sideName, send }: { st: TableState; v
         </div>
       </div>
     ) : <p className="text-xs text-muted-foreground">{t("prepFirstTitle", { name: sideName(who) })}. {t("prepWaitChoice", { name: sideName(who) })}</p>;
+  } else if (p && step === "deploy" && snailDue(st) !== null) {
+    // Snail Chase: the Ink Snails come before the models.
+    const due = snailDue(st)!;
+    const lying = st.markers.filter((k) => k.kind === "snail" && k.owner === due).length;
+    body = (
+      <div className="grid gap-2">
+        <p className="text-xs">{t("prepSnails", { n: lying })} {name(due)}</p>
+        {mine(due)
+          ? <div><Button type="button" size="sm" variant={placingSnail ? "default" : "outline"} onClick={onPlaceSnail}>{placingSnail ? t("clickTable") : t("prepPlaceSnail")}</Button></div>
+          : <p className="text-xs text-muted-foreground">{t("prepWaitChoice", { name: sideName(due) })}</p>}
+      </div>
+    );
   } else if (p && step === "deploy") {
     const turn = p.turn ?? st.first;
     const left = onShelfOf(st, turn).length;
