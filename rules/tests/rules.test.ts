@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { DEFAULT_POINTS, defaultTerrain, deploySpot, FACTIONS, profilesOf, randomParty } from '../../frontend/src/lib/eld/content.ts';
 import { areaOf, areaVictims, artOptions, attackOptions, bestArt, confront, formationArm, gap, immuneTo, moraleOf, isTargetless, planAttack, reactiveTemplate, pointTarget, resolveAction, UNARMED_INDEX, weaponAt } from '../../frontend/src/lib/eld/combat.ts';
 import { apply, canStartGame, snailDue, checkMove, decide, deployDepthFor, emptyState, reactCheck, reactionDice, RuleError, rollDice, schemeScoring } from '../../frontend/src/lib/eld/engine.ts';
+import { HOSTILE_CARDS, hostilesOfTier } from '../../frontend/src/lib/eld/hostiles.ts';
 import { engagers, sight } from '../../frontend/src/lib/eld/los.ts';
 import { baseRadius, heightProfile, inShallowWater, checkPath, checkPlacement, circleHitsPolygon, edgeDistance, facingTo, moveCost, pointInPolygon, rect, segmentDistance, onShelf, shelfHidden, shelfPlacement, surfaceAt } from '../../frontend/src/lib/eld/geometry.ts';
 import { limitIn, PARTY_FACTIONS, partyPoints, partyProblems, recruitPool } from '../../frontend/src/lib/eld/party.ts';
@@ -3590,4 +3591,20 @@ test('Toxic Infestation: a Vine costs 1 Mana, scores 1 VP a round, creeps 5" to 
   const vine = s.markers[1]!;
   assert.deepEqual([s.vp, vine.owner], [[1, 0], undefined]);
   assert.ok(Math.abs(Math.hypot(vine.x - 5, vine.y - 31) - 5) < 0.02, `${vine.x},${vine.y}`);
+});
+
+test('Hostile Behavior cards: every card has its profile, Tier, weapons and Spells', () => {
+  for (const card of HOSTILE_CARDS) {
+    const p = profileById(card.profile);
+    assert.ok(p, card.profile);
+    assert.equal(p.tier, card.tier, `${p.name}: Tier`);
+    const rules = [...card.active.move, ...card.active.action, ...card.reactive.react];
+    for (const r of rules) {
+      if (r.then.do === 'attack') assert.ok(p.weapons.some((w) => w.name === (r.then as { weapon: string }).weapon), `${p.name}: ${(r.then as { weapon: string }).weapon}`);
+      // (Rooting Embrace is on the Earth Elemental's card; the table has no rules for that Spell yet.)
+      if (r.then.do === 'cast') assert.ok(p.arts.includes((r.then as { spell: string }).spell) || spellsOf(p).some((x) => x.name === (r.then as { spell: string }).spell), `${p.name}: ${(r.then as { spell: string }).spell}`);
+    }
+  }
+  // A Quest's Tier III Hostile is drawn from these two.
+  assert.deepEqual(hostilesOfTier(3).map((c) => profileById(c.profile)!.name).sort(), ['Earth Elemental', 'Water Elemental']);
 });
