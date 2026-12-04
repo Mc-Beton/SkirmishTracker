@@ -409,7 +409,9 @@
     "FEEDBACK_SCREENSHOT_LOCKED": "Do tego zgłoszenia nie można już dołączyć zrzutu ekranu.",
     "FEEDBACK_SCREENSHOT_INVALID": "Zrzut ekranu musi być plikiem PNG, JPG lub WebP do 4 MB.",
     "FEEDBACK_DUPLICATE_NOT_FOUND": "Podaj numer istniejącego zgłoszenia, którego to jest duplikatem.",
-    "NOT_A_DUMMY": "Zmienić nazwę można tylko graczowi testowemu."
+    "NOT_A_DUMMY": "Zmienić nazwę można tylko graczowi testowemu.",
+    "HOSTILE_TURN": "Trwa tura Hostile: możesz reagować, a potem kliknąć „Dalej”.",
+    "HOSTILE": "Hostile gra stół – nie można nim sterować."
   },
   "tournaments": {
     "title": "Turnieje",
@@ -2937,7 +2939,13 @@
     "shiftCluesHint": "Koniec rundy: możesz przesunąć Clue, które kontrolował przeciwnik (do 6″, nie w teren). Możliwość znika przy pierwszej aktywacji.",
     "prepSnails": "Ink Snails ({n}/2) kładzie:",
     "prepPlaceSnail": "Połóż ślimaka w swojej strefie",
-    "hintAimMarker": "Kliknij miejsce, w którym ma leżeć znacznik. Esc anuluje."
+    "hintAimMarker": "Kliknij miejsce, w którym ma leżeć znacznik. Esc anuluje.",
+    "hostileTurn": "Tura Hostile",
+    "hostileTurnSub": "Stół gra Hostile według ich kart. Reagujcie swoimi figurkami, potem kliknijcie „Dalej”.",
+    "hostileGo": "Dalej (koniec reakcji)",
+    "hostileGoHint": "Hostile wykona Akcję, gdy obaj gracze klikną „Dalej”. Zadeklarowane Reakcje zostaną rozpatrzone razem z nią.",
+    "hostileWaiting": "Czekamy na przeciwnika…",
+    "hintHostile": "Tura Hostile: wybierz swoją figurkę i zareaguj na karcie albo kliknij „Dalej”."
   },
   "maps3d": {
     "title": "Mapy 3D",

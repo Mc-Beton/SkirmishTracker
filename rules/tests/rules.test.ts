@@ -3453,7 +3453,7 @@ function season(quest: string, corner = false): TableState {
 const begin = (s: TableState): void => {
   let i = 0;
   const rolls = [20, 1];
-  run(s, { type: 'READY' }, { d20: () => rolls[i++]! });
+  run(s, { type: 'READY' }, { d20: () => rolls[i++] ?? 10 });
   assert.deepEqual([s.phase, s.active], ['playing', 0]);
 };
 const round = (s: TableState): void => {
@@ -3562,6 +3562,8 @@ test('Supply Run: Resources are looted, dropped, picked up and deposited for 2 V
   const s = season('supply-run');
   begin(s);
   assert.deepEqual(s.markers.map((k) => [k.kind, k.owner]), [['pile', undefined], ['pile', undefined], ['depot', 0], ['depot', 1]]);
+  // The guards have their own test: here the Resources are taken with nobody watching.
+  s.models = s.models.filter((m) => m.side !== 2);
   round(s);
   assert.equal(interact(s, 'a1', 'pile-1'), 'OK');
   assert.equal(model(s, 'a1').resources, 1);
@@ -3607,4 +3609,101 @@ test('Hostile Behavior cards: every card has its profile, Tier, weapons and Spel
   }
   // A Quest's Tier III Hostile is drawn from these two.
   assert.deepEqual(hostilesOfTier(3).map((c) => profileById(c.profile)!.name).sort(), ['Earth Elemental', 'Water Elemental']);
+});
+
+// ---- Hostiles: models the table plays by their Behavior cards ----
+
+const round2t = (n: number): number => Math.round(n * 100) / 100;
+const hostiles = (s: TableState): Model[] => s.models.filter((m) => m.side === 2);
+/** The players have nothing more to react with: the table plays the Hostiles' turn to its end. */
+const hostilesPlay = (s: TableState): void => {
+  for (let n = 0; n < 40 && s.hostile; n++) run(s, { type: 'HOSTILE_GO' });
+  assert.equal(s.hostile, undefined);
+};
+
+test('Supply Run: a Tier III Hostile guards each pile and takes its turn after both players', () => {
+  const s = season('supply-run');
+  begin(s);
+  const [g1, g2] = hostiles(s) as [Model, Model];
+  assert.equal(hostiles(s).length, 2);
+  assert.ok(hostilesOfTier(3).some((c) => c.profile === g1.profileId) && hostilesOfTier(3).some((c) => c.profile === g2.profileId));
+  // In Base Contact with its pile, on the outer side, looking at the middle.
+  assert.deepEqual([g1.guard?.marker, g2.guard?.marker], ['pile-1', 'pile-2']);
+  assert.ok(g1.x < 9 && g2.x > 27 && g1.y === 18 && g2.y === 18);
+  assert.ok(Math.abs(Math.hypot(g1.x - 9, g1.y - 18) - baseRadius(g1.size) - 0.5) < 0.2, 'touches the token');
+  // A player cannot play a Hostile.
+  assert.equal(code(() => run(s, { type: 'ACTIVATE', id: g1.id })), 'NOT_YOUR_TURN');
+  assert.notEqual(code(() => run(s, { type: 'MOVE_MODEL', id: g1.id, x: 5, y: 5 }, { side: 0, solo: false })), 'OK');
+  run(s, { type: 'END_TURN' });
+  assert.equal(s.hostile, undefined);
+  run(s, { type: 'END_TURN' });
+  // Both players have ended their turn: the Hostiles' turn. Everybody has Activation Points, the first Hostile is
+  // activated and the table waits for the players' Reactions.
+  assert.deepEqual([s.hostile?.wait, s.hostile?.round, s.round, s.activation?.id], [[0, 1], 2, 1, g1.id]);
+  assert.ok(model(s, 'a1').ap > 0 && model(s, 'b1').ap > 0);
+  assert.equal(code(() => run(s, { type: 'END_TURN' }, { side: 0, solo: false })), 'HOSTILE_TURN');
+  assert.equal(code(() => run(s, { type: 'ACTIVATE', id: 'a1' }, { side: 0, solo: false })), 'HOSTILE_TURN');
+  // The Clan Champion dodges what is coming; then each player lets the table go on.
+  run(s, { type: 'REACT', id: 'a1', intent: 'dodge' }, { side: 0, solo: false });
+  assert.equal(s.activation?.reactions.a1?.intent, 'dodge');
+  run(s, { type: 'HOSTILE_GO' }, { side: 0, solo: false });
+  assert.deepEqual(s.hostile?.wait, [1]);
+  assert.equal(code(() => run(s, { type: 'HOSTILE_GO' }, { side: 0, solo: false })), 'NOT_YOURS');
+  const from = s.log.length;
+  run(s, { type: 'HOSTILE_GO' }, { side: 1, solo: false, d20: () => 10 });
+  const text = s.log.slice(from).map((l) => l.text).join('\n');
+  assert.match(text, /\(Hostile\) attacks Clan Champion/);
+  assert.match(text, /Clan Champion.*Dodge|Dodge.*Clan Champion|dodges/i);
+  hostilesPlay(s);
+  // Then round 2 begins with the 1st Player.
+  if (s.pendingTurn) run(s, { type: 'ROLL_STRATEGIC' });
+  assert.deepEqual([s.round, s.active, s.phase], [2, 0, 'playing']);
+  assert.ok(s.models.filter((m) => m.side !== 2).every((m) => isNaN(m.ap) === false));
+});
+
+test('Supply Run: the guards sleep while nobody is within 16" of their pile, react by their card, and go back home', () => {
+  const s = season('supply-run');
+  begin(s);
+  const g1 = hostiles(s)[0]!;
+  // Everybody far away: no Hostile turn, round 2 begins at once.
+  for (const [id, x, y] of [['a1', 16, 35], ['a2', 20, 35], ['b1', 16, 1], ['b2', 20, 1]] as const) Object.assign(model(s, id), { x, y });
+  round(s);
+  assert.deepEqual([s.hostile, s.round, s.active], [undefined, 2, 0]);
+  // The Champion comes up to a guard and attacks it: the guard strikes back, by the REACTIVE side of its card.
+  Object.assign(model(s, 'a1'), { x: g1.x, y: round2t(g1.y + baseRadius(g1.size) + baseRadius(model(s, 'a1').size) + 0.02), facing: 0 });
+  run(s, { type: 'ACTIVATE', id: 'a1' });
+  run(s, { type: 'ACTION', action: 'attack', weapon: 0, target: g1.id });
+  assert.equal(s.activation?.reactions[g1.id]?.intent, 'attack');
+  run(s, { type: 'END_ACTIVATION' });
+  // A guard that has strayed 16" or more from its pile, and is not Engaged, is put back in the End Phase.
+  Object.assign(model(s, 'a1'), { x: 16, y: 35 });
+  const home = g1.guard!.home;
+  Object.assign(g1, { x: 9, y: 35, states: [] });
+  run(s, { type: 'END_TURN' });
+  assert.deepEqual([g1.x, g1.y], [home.x, home.y]);
+});
+
+test('Toxic Infestation: the Avatar comes in round 2, gives Mana and 1 VP, and comes back', () => {
+  const s = season('toxic-infestation');
+  begin(s);
+  assert.equal(hostiles(s).length, 0);
+  round(s);
+  hostilesPlay(s);
+  if (s.pendingTurn) run(s, { type: 'ROLL_STRATEGIC' });
+  assert.equal(s.round, 2);
+  const avatar = hostiles(s)[0]!;
+  assert.deepEqual([hostiles(s).length, avatar.avatar, Math.round(avatar.x), Math.round(avatar.y)], [1, true, 18, 18]);
+  assert.match(avatar.name, /^Avatar of the Infestation/);
+  // The Champion wounds it from within 6": 1 Mana. The last Wound defeats it: 1 VP, and it leaves the field.
+  const a1 = model(s, 'a1');
+  Object.assign(a1, { x: avatar.x, y: round2t(avatar.y + baseRadius(avatar.size) + baseRadius(a1.size) + 0.02), facing: 0 });
+  Object.assign(avatar, { hp: 1, ap: 0 });
+  const [mana, vp] = [a1.mana ?? 0, s.vp[0]];
+  run(s, { type: 'ACTIVATE', id: 'a1' });
+  run(s, { type: 'ACTION', action: 'attack', weapon: 0, target: avatar.id }, { d20: () => 3 });
+  assert.deepEqual([(a1.mana ?? 0) - mana, s.vp[0] - vp, hostiles(s).length], [1, 1, 0]);
+  if (s.activation) run(s, { type: 'END_ACTIVATION' });
+  // With the next turn another Avatar stands in the middle.
+  run(s, { type: 'END_TURN' });
+  assert.equal(hostiles(s).filter((m) => m.avatar).length, 1);
 });

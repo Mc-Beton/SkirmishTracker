@@ -38,7 +38,8 @@ export type Until = 'turn' | 'strategic' | 'blue' | 'red';
 
 export interface Model {
   id: string;
-  side: Side;
+  /** 0 / 1: a player's model. 2 (WarBracket): a Hostile, played by the table – an enemy of both players. */
+  side: Side | 2;
   name: string;
   faction: string;
   /** Key into shared/profiles.ts; null = generic figure without a profile. */
@@ -63,6 +64,10 @@ export interface Model {
   treasure?: number;
   /** Resources in its Inventory (Supply Run). */
   resources?: number;
+  /** A Hostile guarding a pile of Resources (Supply Run): the pile, and the spot it goes back to. */
+  guard?: { marker: string; home: Pt };
+  /** The Avatar of the Infestation (Toxic Infestation). */
+  avatar?: boolean;
   /** Upgrade ids (shared/upgrades.ts) bought for this model. */
   upgrades?: string[];
   /** Upgrades that were discarded when used (First Aid, Surge Order). */
@@ -324,6 +329,8 @@ export interface Decision {
   ask: { side: Side; kind: 'chain' | 'berserker'; who: string; target?: string; text: string };
   /** The rolls of the Sequence up to the question. */
   lines: { text: string; dice?: DiceResult }[];
+  /** The Action is a Hostile's: the table declared it. */
+  table?: boolean;
 }
 
 export interface TableState {
@@ -411,6 +418,11 @@ export interface TableState {
   turned?: boolean;
   /** The Phase of the Active Player's turn. Absent in games begun before the Phases were tracked. */
   step?: TurnStep;
+  /**
+   * The Hostiles' turn, after both players' turns of a round. `wait`: the players who have not yet said they are done
+   * reacting to the Hostile that is activated. `next` / `round`: the turn that begins when the Hostiles are done.
+   */
+  hostile?: { wait: Side[]; next: Side; round: number };
 }
 
 /** Strategic Phase (Stratagems, the rolls of States), then the Upkeep hands out Activation Points and the Tactical Phase begins; End Phase. */
@@ -502,6 +514,8 @@ export type Command =
   | { type: 'PLACE_SNAIL'; x: number; y: number; side?: Side }
   /** Clue Trail, after the round: move a marker the opponent controlled up to 6" (not into scenery). */
   | { type: 'SHIFT_MARKER'; id: string; x: number; y: number; side?: Side }
+  /** The Hostiles' turn: this player has declared its Reactions (or none) – the table goes on. */
+  | { type: 'HOSTILE_GO' }
   /** The Active Player ends the Strategic Phase: Upkeep, then the Tactical Phase. */
   | { type: 'END_STRATEGIC' }
   /** The Active Player ends the Tactical Phase: the End Phase (a Ranger's Movement, then End turn). */
@@ -559,6 +573,12 @@ export type EventBody =
   | { type: 'MAP_TURNED' }
   | { type: 'DEPLOY_FINISHED'; seat: Side }
   | { type: 'PHASE_STARTED'; step: TurnStep }
+  /** The Hostiles' turn begins: the players regain their Activation Points (`ap`). */
+  | { type: 'HOSTILE_TURN_STARTED'; ap: Record<string, number>; next: Side; round: number }
+  /** A Hostile is activated and has moved: these players may react before it acts. */
+  | { type: 'HOSTILE_WAITING'; wait: Side[] }
+  | { type: 'HOSTILE_READY'; seat: Side }
+  | { type: 'HOSTILE_TURN_ENDED' }
   | { type: 'INITIATIVE_ROLLED'; seat: Side; roll: number }
   | { type: 'STRATEGIC_PENDING'; seat: Side; round: number; rolls: PendingRoll[] }
   | { type: 'TURN_STARTED'; round: number; active: Side; ap: Record<string, number>; rested: string[] }

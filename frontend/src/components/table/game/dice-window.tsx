@@ -31,7 +31,7 @@ export type PendingRow = {
   what: string;
   dice: number;
   target: number | null;
-  side: 0 | 1;
+  side: 0 | 1 | 2;
   ready: boolean;
   /** The viewer may still change this roll: more or fewer dice, a higher or lower number. */
   adjust?: (what: "dice" | "target", delta: number) => void;
@@ -50,7 +50,7 @@ export type PendingSpec = {
 };
 
 /** `side`: whose roll it is, when the table can tell (the model the line names). */
-export type ResultRow = { text: string; dice: DiceResult; side?: 0 | 1 };
+export type ResultRow = { text: string; dice: DiceResult; side?: 0 | 1 | 2 };
 
 /** Rolls the server made. `id` changes with every new batch; rows added to a batch animate from `fresh`. */
 export type ResultsSpec = { id: number; rows: ResultRow[]; fresh: number };
@@ -58,9 +58,9 @@ export type ResultsSpec = { id: number; rows: ResultRow[]; fresh: number };
 const STEP_KEY = "wb.dice.step";
 
 /** Both players roll in the same window: then it has two halves, Blue's dice on the left and Red's on the right. */
-const bothSides = (rows: { side?: 0 | 1 }[]): boolean => rows.some((r) => r.side === 0) && rows.some((r) => r.side === 1);
+const bothSides = (rows: { side?: 0 | 1 | 2 }[]): boolean => rows.some((r) => r.side === 0) && rows.some((r) => r.side === 1);
 /** Where a roll goes in a split window: its side's half; a roll that belongs to nobody runs across both. */
-const half = (split: boolean, side: 0 | 1 | undefined): string => (!split ? "" : side === 0 ? "col-start-1" : side === 1 ? "col-start-2" : "col-span-2");
+const half = (split: boolean, side: 0 | 1 | 2 | undefined): string => (!split ? "" : side === 0 ? "col-start-1" : side === 1 ? "col-start-2" : "col-span-2");
 
 function Halves({ names }: { names: [string, string] }) {
   return (
@@ -97,7 +97,7 @@ const FACE: Record<Verdict, string> = {
 const HEX = "polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)";
 
 /** One d20: blank, tumbling for `delay` ms, or lying on its number. */
-function Die({ value, target, delay, side }: { value?: number; target?: number | null; delay?: number; side?: 0 | 1 }) {
+function Die({ value, target, delay, side }: { value?: number; target?: number | null; delay?: number; side?: 0 | 1 | 2 }) {
   const [face, setFace] = useState<number | null>(delay ? null : (value ?? null));
   const [landed, setLanded] = useState(!delay);
   useEffect(() => {

@@ -41,7 +41,7 @@ type CardProps = {
 function WeaponRow({ c, m, weapon, fillPower, onRule }: { c: PanelCtx; m: Model; weapon: Weapon; fillPower: (pw: number) => void; onRule: (id: string) => void }) {
   const st = c.st;
   const stats = modelStats(m);
-  const reactive = st.phase === "playing" && m.side !== st.active;
+  const reactive = st.phase === "playing" && (st.hostile ? m.side !== 2 : m.side !== st.active);
   const { pw, stk } = weaponNumbers(weapon, stats, m.states, reactive);
   const ranged = weapon.type.startsWith("Ranged");
   const key: StatKey = ranged ? "acc" : reactive ? "def" : "off";
@@ -220,7 +220,7 @@ export function ModelCard({ c, m, showLos, sideName, fillDice, fillPower, onAtta
   let main: React.ReactNode = null;
   let panel: React.ReactNode = null;
   if (st.phase === "playing" && mine && !out) {
-    if (m.side === st.active) {
+    if (m.side === st.active && !st.hostile) {
       if (a?.id === m.id) panel = <ActionPanel c={c} m={m} onAttack={onAttack} />;
       else main = (
         <Button type="button" size="sm" disabled={m.ap < 1 || !!a?.pending || !!a?.roll || !!a?.decision || !!st.pendingTurn || st.step === "strategic" || st.step === "end"}

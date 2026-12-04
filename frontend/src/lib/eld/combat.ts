@@ -1067,7 +1067,7 @@ export function resolveAction(
     // Its player decides when: asked at the first Wounds it would suffer, and again later if it said no.
     if (caused > 0 && hasClass(victim, 'Berserker') && !(state.used[victim.id] ?? []).includes('Berserker')) {
       const already = used.some((u) => u.id === victim.id && u.what === 'Berserker');
-      if (already || choose({ side: victim.side, kind: 'berserker', who: victim.id, target: attacker.id, text: `${victim.name} would suffer ${woundsWord(caused)} from ${attacker.name}: roll Toughness to negate ${caused === 1 ? 'it' : 'them'} (Berserker, once per turn)?` }, lines)) {
+      if (already || victim.side === 2 || choose({ side: victim.side, kind: 'berserker', who: victim.id, target: attacker.id, text: `${victim.name} would suffer ${woundsWord(caused)} from ${attacker.name}: roll Toughness to negate ${caused === 1 ? 'it' : 'them'} (Berserker, once per turn)?` }, lines)) {
         if (!already) used.push({ id: victim.id, what: 'Berserker' });
         resist('Berserker (once per turn)');
       } else lines.push({ text: `${victim.name} keeps its Berserker roll for later` });
@@ -1245,7 +1245,7 @@ export function resolveAction(
         .find((p) => p.ok);
       if (!plan) continue;
       // Once per Activation Sequence: its player may keep it for another Hit.
-      if (!choose({ side: c.side, kind: 'chain', who: c.id, target: victim.id, text: `${attacker.name} scored a Hit on ${victim.name}: does ${c.name} make its Chain Attack with ${plan.weapon!.name} (once per Activation Sequence)?` }, lines)) continue;
+      if (c.side !== 2 && !choose({ side: c.side, kind: 'chain', who: c.id, target: victim.id, text: `${attacker.name} scored a Hit on ${victim.name}: does ${c.name} make its Chain Attack with ${plan.weapon!.name} (once per Activation Sequence)?` }, lines)) continue;
       chained.add(c.id);
       const rolls = rollStrikes(1, plan.attr, d20, plan.critMax);
       lines.push({ text: `${c.name}: Chain Attack on ${victim.name} with ${plan.weapon!.name}, 1d20 vs ${plan.attrName} ${plan.attr}`, dice: asDice(rolls, plan.attr, 'Chain Attack') });

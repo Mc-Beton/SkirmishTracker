@@ -64,7 +64,8 @@ type Banner =
   | { kind: "turn"; side: Side; round: number; first: boolean }
   | { kind: "prep"; what: "rolloff" | "deploy" | "turned"; side: Side }
   | { kind: "prep"; what: "choice"; side: Side; take: "side" | "order" }
-  | { kind: "phase"; step: "upkeep" | "end"; side: Side };
+  | { kind: "phase"; step: "upkeep" | "end"; side: Side }
+  | { kind: "hostile" };
 const FRESH_MS = 15000;
 const PANELS_KEY = "wb.table.panels";
 /** A tucked-away panel leaves this much of itself at the edge of the screen: the strip the pointer goes to. */
@@ -197,6 +198,7 @@ export function GameTable({ tableId }: { tableId: string }) {
       else if (ev.type === "PREP_SIDE_SET" && ev.far) setBanner({ kind: "prep", what: "turned", side: ev.seat });
       // The Phases of a turn.
       if (ev.type === "PHASE_STARTED" && ev.step !== "strategic") setBanner({ kind: "phase", step: ev.step === "tactical" ? "upkeep" : "end", side: state.active });
+      if (ev.type === "HOSTILE_TURN_STARTED") setBanner({ kind: "hostile" });
       if (ev.type === "TURN_STARTED") {
         setConfirmEnd(false);
         setBanner({ kind: "turn", side: ev.active, round: ev.round, first: startedAt.current >= 0 && ev.seq - startedAt.current <= 6 });
@@ -329,7 +331,10 @@ export function GameTable({ tableId }: { tableId: string }) {
   const current = st.models.find((m) => m.id === selected);
   const a = st.activation;
   const activated = a ? st.models.find((m) => m.id === a.id) : undefined;
-  const myTurn = mayControl(viewer, st.active);
+  // The Hostiles' turn (after both players' turns): nobody is the Active Player, both react.
+  const hostileTurn = st.phase === "playing" && !!st.hostile;
+  const myTurn = !hostileTurn && mayControl(viewer, st.active);
+  const hostileMine = hostileTurn && viewer.canAct && (st.hostile!.wait.length === 0 || st.hostile!.wait.some((x) => mayControl(viewer, x)));
   const setup = st.phase === "setup";
   const playing = st.phase === "playing";
   const finished = st.phase === "finished";
@@ -388,18 +393,18 @@ export function GameTable({ tableId }: { tableId: string }) {
     for (const [id, x] of Object.entries(a.reactions)) {
       const o = st.models.find((q) => q.id === id);
       if (!o || x.intent === "other" || !rolling.has(id)) continue;
-      const own = viewer.canAct && r.wait.includes(o.side) && (viewer.solo || viewer.side === o.side);
+      const own = viewer.canAct && (r.wait as readonly (Side | 2)[]).includes(o.side) && (viewer.solo || viewer.side === o.side);
       const adjust = own
         ? (what: "dice" | "target", d: number) => send({ type: "REACT_MODS", id: o.id, hit: x.mods.hit + (what === "target" ? d : 0), stk: x.mods.stk + (what === "dice" ? d : 0) })
         : undefined;
       if (x.intent === "dodge") {
-        rows.push({ who: o.name, what: "Dodge", dice: 1, target: Math.max(0, modelStats(o).ag + x.mods.hit), side: o.side, ready: !r.wait.includes(o.side),
+        rows.push({ who: o.name, what: "Dodge", dice: 1, target: Math.max(0, modelStats(o).ag + x.mods.hit), side: o.side, ready: !(r.wait as readonly (Side | 2)[]).includes(o.side),
           ...(adjust ? { adjust: (what: "dice" | "target", d: number) => { if (what === "target") adjust(what, d); } } : {}) });
         continue;
       }
       const back = planAttack(st, o, x.at ? { ...activated, x: x.at.x, y: x.at.y } : activated, x.weapon, x.mods, { reactive: true });
       rows.push({ who: o.name, what: `Attack: ${weaponAt(o, x.weapon)?.name ?? "weapon"}`, dice: back.ok ? back.stk : 1, target: back.ok ? back.attr : null, side: o.side,
-        ready: !r.wait.includes(o.side), ...(adjust ? { adjust } : {}) });
+        ready: !(r.wait as readonly (Side | 2)[]).includes(o.side), ...(adjust ? { adjust } : {}) });
     }
     pending = {
       title: `${activated.name}${target ? ` → ${target.name}` : ""}`,
@@ -446,11 +451,11 @@ export function GameTable({ tableId }: { tableId: string }) {
   const needScheme = !!st.quest && ([0, 1] as const).some((x) => mayControl(viewer, x) && !st.ready[x] && !st.schemes[x].kept);
   // Whose roll a line is. Most lines start with the model that rolls ("Citadel Guard attacks …", "Helrin: Dodge …");
   // Damage is rolled by the other side ("Damage on Helrin (…)"). Two models of one name on both sides: nobody's.
-  const sideOfLine = (text: string): 0 | 1 | undefined => {
+  const sideOfLine = (text: string): 0 | 1 | 2 | undefined => {
     const on = /^(?:Damage|Burn \(\d+\)|Trample) on /.exec(text);
     const rest = on ? text.slice(on[0].length) : text;
     let best = 0;
-    const sides = new Set<Side>();
+    const sides = new Set<Side | 2>();
     // The lines carry the engine's names ("… (Red)"), not the ones shown.
     for (const m of engineState?.models ?? []) {
       if (!m.name || !rest.startsWith(m.name) || /[\p{L}\p{N}]/u.test(rest.charAt(m.name.length))) continue;
@@ -568,6 +573,7 @@ export function GameTable({ tableId }: { tableId: string }) {
     : freeMove ? t("hintFree")
     : waitingSeat ? t("hintWaitingSeat")
     : setup ? (st.prep?.stage === "deploy" ? t("prepDeployHint") : needScheme ? t("prepSchemeHint") : t("prepReadyHint"))
+    : hostileTurn ? t("hintHostile")
     : playing ? (a ? (a.action === null ? (myTurn ? t("hintMove") : t("hintReact")) : t("hintResolved")) : myTurn ? (st.step === "strategic" ? t("hintStrategic") : st.step === "end" ? t("hintEndPhase") : t("hintSelect")) : t("hintWaitActive"))
     : t("hintOver");
 
@@ -692,7 +698,7 @@ export function GameTable({ tableId }: { tableId: string }) {
             </button>
             {playing && (
               <Badge variant={myTurn && viewer.canAct ? "default" : "secondary"}>
-                {viewer.solo || !viewer.canAct ? tt("hud.turnOf", { name: sideName(st.active) }) : myTurn ? tt("yourTurn") : tt("opponentTurn", { name: sideName(st.active) })}
+                {hostileTurn ? t("hostileTurn") : viewer.solo || !viewer.canAct ? tt("hud.turnOf", { name: sideName(st.active) }) : myTurn ? tt("yourTurn") : tt("opponentTurn", { name: sideName(st.active) })}
               </Badge>
             )}
             {finished && <Badge>{st.winner === "draw" || st.winner === null ? t("draw") : t("winner", { name: sideName(st.winner) })}</Badge>}
@@ -861,9 +867,10 @@ export function GameTable({ tableId }: { tableId: string }) {
               )}
               {banner && (
                 <div className="pointer-events-none absolute inset-x-0 top-[38%] z-40 flex justify-center px-4" role="status" aria-live="polite">
-                  <div className="rounded-2xl border-2 bg-card/95 px-10 py-5 text-center shadow-2xl" style={{ borderColor: banner.kind === "turn" ? SIDE_TEXT[banner.side] : "var(--primary)" }}>
-                    <p className="font-display text-3xl font-bold" style={banner.kind === "turn" ? { color: SIDE_TEXT[banner.side] } : undefined}>
+                  <div className="rounded-2xl border-2 bg-card/95 px-10 py-5 text-center shadow-2xl" style={{ borderColor: banner.kind === "turn" ? SIDE_TEXT[banner.side] : banner.kind === "hostile" ? SIDE_TEXT[2] : "var(--primary)" }}>
+                    <p className="font-display text-3xl font-bold" style={banner.kind === "turn" ? { color: SIDE_TEXT[banner.side] } : banner.kind === "hostile" ? { color: SIDE_TEXT[2] } : undefined}>
                       {banner.kind === "start" ? t("gameBegins")
+                        : banner.kind === "hostile" ? t("hostileTurn")
                         : banner.kind === "turn" ? t("turnOf", { name: sideName(banner.side) })
                         : banner.kind === "phase" ? t(banner.step === "upkeep" ? "phaseUpkeepTitle" : "phaseEndTitle")
                         : banner.what === "rolloff" ? t("bannerRolloff", { name: sideName(banner.side) })
@@ -873,6 +880,7 @@ export function GameTable({ tableId }: { tableId: string }) {
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {banner.kind === "start" ? t("initiativeHint")
+                        : banner.kind === "hostile" ? t("hostileTurnSub")
                         : banner.kind === "turn" ? `${banner.first ? t("wonInitiative", { name: sideName(banner.side) }) : t("roundN", { n: banner.round })} · ${t("phaseStrategicTitle")}`
                         : banner.kind === "phase" ? t(banner.step === "upkeep" ? "phaseUpkeepSub" : "phaseEndSub")
                         : banner.what === "rolloff" ? t("bannerRolloffSub")
@@ -915,6 +923,9 @@ export function GameTable({ tableId }: { tableId: string }) {
                 <Button disabled={!canStartGame(st)} title={canStartGame(st) ? undefined : t("beginGameWait")} onClick={() => send({ type: "START_GAME" })}>{t("beginGame")}</Button>
               )}
               {playing && <PhaseTrack step={st.pendingTurn ? undefined : st.step} upkeep={banner?.kind === "phase" && banner.step === "upkeep"} t={t} />}
+              {hostileTurn && viewer.canAct && !a?.decision && (hostileMine
+                ? <Button title={t("hostileGoHint")} onClick={() => send({ type: "HOSTILE_GO" })}>{t("hostileGo")}</Button>
+                : <span className="text-sm text-muted-foreground">{t("hostileWaiting")}</span>)}
               {playing && viewer.canAct && myTurn && a && !a.pending && !a.roll && !a.decision && (
                 <Button variant="outline" onClick={() => send({ type: "END_ACTIVATION" })}>{t("endActivation")}</Button>
               )}

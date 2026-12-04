@@ -13,7 +13,8 @@ import type { Model, Mods, Pt, Side, TableState } from "@/lib/eld/types.ts";
 /** Who looks at the table. `solo`: the other seat is empty, so this player moves both sides. */
 export type Viewer = Actor & { canAct: boolean };
 
-export const mayControl = (v: Viewer, side: Side): boolean => v.canAct && (v.solo || v.side === side);
+/** Nobody controls a Hostile (side 2): the table plays it. */
+export const mayControl = (v: Viewer, side: Side | 2): boolean => side !== 2 && v.canAct && (v.solo || v.side === side);
 
 /** A Shrouded figure of the other player: shown as a token, its card kept back. */
 export const concealed = (v: Viewer, m: Model): boolean => m.states.includes("Shrouded") && !mayControl(v, m.side);

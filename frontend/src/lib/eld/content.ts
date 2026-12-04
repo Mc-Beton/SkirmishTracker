@@ -25,7 +25,7 @@ export const FACTIONS: Faction[] = [
 export const factionColor = (name: string): number => FACTIONS.find((f) => f.name === name)?.color ?? 0xa08a70;
 export const profilesOf = (faction: string): Profile[] => PROFILES.filter((p) => p.faction === faction);
 
-export const SIDE_COLORS = [0x3b82f6, 0xef4444] as const;
+export const SIDE_COLORS = [0x3b82f6, 0xef4444, 0x9a5cf0] as const;
 export const SIDE_NAMES = ['Blue', 'Red'] as const;
 export const DEFAULT_POINTS = 60;
 

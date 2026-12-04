@@ -409,7 +409,9 @@
     "FEEDBACK_SCREENSHOT_LOCKED": "A screenshot can no longer be attached to this report.",
     "FEEDBACK_SCREENSHOT_INVALID": "The screenshot must be a PNG, JPG or WebP file up to 4 MB.",
     "FEEDBACK_DUPLICATE_NOT_FOUND": "Enter the number of an existing report this one duplicates.",
-    "NOT_A_DUMMY": "Only a dummy player can be renamed."
+    "NOT_A_DUMMY": "Only a dummy player can be renamed.",
+    "HOSTILE_TURN": "It is the Hostiles' turn: you can react, then press \"Go on\".",
+    "HOSTILE": "The table plays the Hostiles – you cannot control them."
   },
   "tournaments": {
     "title": "Tournaments",
@@ -2937,7 +2939,13 @@
     "shiftCluesHint": "End of the round: you may move a Clue the opponent controlled (up to 6″, not into scenery). The chance is gone with the first Activation.",
     "prepSnails": "Ink Snails ({n}/2), placed by:",
     "prepPlaceSnail": "Put a Snail in your zone",
-    "hintAimMarker": "Click where the token should lie. Esc to cancel."
+    "hintAimMarker": "Click where the token should lie. Esc to cancel.",
+    "hostileTurn": "Hostiles' turn",
+    "hostileTurnSub": "The table plays the Hostiles by their cards. React with your figures, then press \"Go on\".",
+    "hostileGo": "Go on (done reacting)",
+    "hostileGoHint": "The Hostile takes its Action once both players press \"Go on\". Declared Reactions are resolved with it.",
+    "hostileWaiting": "Waiting for the other player…",
+    "hintHostile": "Hostiles' turn: select one of your figures and react on its card, or press \"Go on\"."
   },
   "maps3d": {
     "title": "3D maps",

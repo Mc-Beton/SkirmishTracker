@@ -73,7 +73,7 @@ export const QUESTS: QuestDef[] = [
       'Interact in Base Contact with your own Cache to deposit what the model carries.',
       'A carrier that is taken out drops its Resources; Interact picks them up.',
       'The Quest ends at the end of the turn of a player who began it in Broken Morale.',
-      'The Tier III Hostiles guarding the piles are not played by the table yet.',
+      'A Tier III Hostile guards each pile: the table plays it by its Behavior card (it wakes when a model comes within 16" of its pile, and takes its turn after both players).',
     ],
     markers: [
       { id: 'pile-1', name: 'Resources A', at: { x: 0.25, y: 0.5 }, radius: 0, kind: 'pile' },
@@ -137,12 +137,12 @@ export const QUESTS: QuestDef[] = [
   {
     code: 'toxic-infestation',
     name: 'Toxic Infestation',
-    scoring: ['1 VP at the end of each round for each Toxic Vine you control.', '1 VP each time you defeat the Avatar of the Infestation (scored by hand for now).'],
+    scoring: ['1 VP at the end of each round for each Toxic Vine you control.', '1 VP each time you defeat the Avatar of the Infestation.'],
     rules: [
       'Corner deployment; the two Toxic Vines lie 5" from the edges in the other corners, Neutral at first.',
       'From round 2: Interact and 1 Mana take a Neutral Vine; Interacting with a Controlled one makes it Neutral (not summoned models).',
       'At the end of each round every Controlled Vine moves 5" towards the centre and becomes Neutral.',
-      'The Toxic Environment within 2" of a Vine and the Avatar of the Infestation (a Tier III Hostile) are not played by the table yet.',
+      'The Avatar of the Infestation (a Tier III Hostile) stands in the middle from round 2: the table plays it by its Behavior card. Wounding it from within 6" gives 1 Mana. The Toxic Environment within 2" of a Vine is not played by the table yet.',
     ],
     markers: [
       { id: 'vine-1', name: 'Toxic Vine A', at: { x: 31 / 36, y: 5 / 36 }, radius: 2, kind: 'vine' },

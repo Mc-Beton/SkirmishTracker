@@ -451,6 +451,8 @@ Wybór przeciwnej strony stołu = zdarzenie `MAP_TURNED`: mapa (teren, znaczniki
 - *Toxic Infestation* – pnącza `vine`: przejęcie kosztuje 1 Manę; na koniec rundy 1 PZ, pnącze idzie 5″ do środka i wraca do neutralnego.
 - Zawieszenie broni w 1. rundzie (`QuestDef.ceasefire`): Awaiting Reinforcements, Quarter War, Clue Trail. Przywołane modele nie wchodzą w interakcję z żetonami misji.
 
-**Jeszcze nie ma:** Hostile (strażnicy w Supply Run, Avatar w Toxic Infestation) i ich tura – silnik zna tylko dwie strony, a ~100 miejsc indeksuje tablice stroną, więc to osobny etap; środowisko Toxic 2″ wokół pnącza; PZ za Avatara wpisuje się ręcznie; dosłowne treści czarów i ulepszeń.
+**Hostile (4.12.2026).** Strażnicy w Supply Run i Avatar w Toxic Infestation są na stole i gra nimi stół wg kart Behavior: trzecia strona (`side = 2`), tura Hostile po turach obu graczy (`HOSTILE_TURN_STARTED` → ruch z karty → `HOSTILE_WAITING` → gracze reagują i wysyłają `HOSTILE_GO` → akcja z karty → … → `HOSTILE_TURN_ENDED`), reakcje Hostile w turach graczy. Szczegóły i uproszczenia: `docs/hostiles.md`.
+
+**Jeszcze nie ma:** środowisko Toxic 2″ wokół pnącza; dosłowne treści czarów i ulepszeń.
 
 **Testy:** `cd rules; npm test` – 116 (w tym 16 nowych: sześć misji Season 2, Combat Art, osłona, Sweep czaru, okno kości przy Dodge, Dash, Recovery Check, wybory w sekwencji, szablon w reakcji, przygotowanie gry, fazy). `npx tsc --noEmit`, `npx eslint src/components/table src/lib/table`, `npm run test:table` – czyste. Nieuruchomione: `next build`, backend (`gradlew build`), sam stół w przeglądarce.

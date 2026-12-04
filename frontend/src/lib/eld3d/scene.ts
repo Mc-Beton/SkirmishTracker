@@ -114,6 +114,8 @@ const LABEL_CSS = 'position:absolute;left:0;top:0;white-space:nowrap;font:11px u
 const SIDE_LABEL = [
   { border: 'rgba(91,155,248,.6)', color: '#cfe2ff' },
   { border: 'rgba(242,109,109,.6)', color: '#ffd6d6' },
+  // WarBracket: a Hostile.
+  { border: 'rgba(154,107,214,.7)', color: '#e3d5ff' },
 ] as const;
 
 /** The 3D table: draws the state, and turns mouse input into "select", "move here", "aim here" and tokens. */
