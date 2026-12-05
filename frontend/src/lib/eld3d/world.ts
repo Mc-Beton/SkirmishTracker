@@ -83,7 +83,7 @@ export class World {
     private readonly hemi: THREE.HemisphereLight,
     private readonly renderer?: THREE.WebGLRenderer,
     /** WarBracket: what a slower computer can do without – the sanctuary around the table, the grass on it. */
-    private readonly parts: { sanctuary: boolean; grass: boolean } = { sanctuary: true, grass: true },
+    private readonly parts: { sanctuary: boolean; grass: boolean; /** Seen from the far side (the 2nd player): the land is turned, so the great arch stands beyond the far edge for that viewer too – not where their camera is. */ turned?: boolean } = { sanctuary: true, grass: true },
   ) {
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -122,6 +122,7 @@ export class World {
     // The fallen sanctuary around the table is built once; the table's size does not change.
     if (!this.sanctuary && this.parts.sanctuary) {
       this.sanctuary = new Sanctuary(w, h, this.land.position.y);
+      if (this.parts.turned) this.sanctuary.group.rotation.y = Math.PI;
       this.group.add(this.sanctuary.group);
       this.sanctuary.setBright(this.weather === 'sunny' ? 1 : 0.2);
     }

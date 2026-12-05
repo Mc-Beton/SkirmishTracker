@@ -3701,7 +3701,7 @@ function applyCore(state: TableState, ev: GameEvent): void {
     case 'DECISION_PENDING':
       if (state.activation) {
         delete state.activation.roll;
-        state.activation.decision = { cmd: ev.cmd, dice: [...ev.dice], answers: [...ev.answers], from: ev.from, ask: ev.ask, lines: ev.lines };
+        state.activation.decision = { cmd: ev.cmd, dice: [...ev.dice], answers: [...ev.answers], from: ev.from, ask: ev.ask, lines: ev.lines, ...(ev.table ? { table: true } : {}) };
       }
       log('turn', `${SIDE_NAME[ev.ask.side]} decides: ${ev.ask.text}`);
       break;

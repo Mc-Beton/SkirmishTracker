@@ -3823,3 +3823,28 @@ test('Toxic Infestation: within 2" of a Vine a model rolls T in its Strategic Ph
   // Elementals are immune to it.
   assert.equal(inToxic(s, hostileAt(s, 'sum-earth-elemental', vine.x + 1.5, vine.y)), false);
 });
+
+test("Hostiles' turn: a player's choice (Berserker) is asked and answered, then the table goes on", () => {
+  const s = season('supply-run');
+  run(s, add('oni-red-rasetsu', 12, 30));
+  begin(s);
+  const g1 = hostiles(s)[0]!;
+  const oni = s.models.find((m) => m.profileId === 'oni-red-rasetsu')!;
+  // Only the Rasetsu is near a pile, in Base Contact with its guard.
+  for (const [id, x, y] of [['a1', 16, 35], ['a2', 20, 35], ['b1', 16, 1], ['b2', 20, 1]] as const) Object.assign(model(s, id), { x, y });
+  Object.assign(oni, { x: g1.x, y: round2t(g1.y + baseRadius(g1.size) + baseRadius(oni.size) + 0.02), facing: 0 });
+  run(s, { type: 'END_TURN' });
+  run(s, { type: 'END_TURN' });
+  assert.equal(s.activation?.id, g1.id);
+  // Both players let the table go on; the guard hits (1 on every die), and the Berserker is asked.
+  run(s, { type: 'HOSTILE_GO' }, { side: 0, solo: false });
+  run(s, { type: 'HOSTILE_GO' }, { side: 1, solo: false, d20: () => 1, decide: 'wait' });
+  assert.equal(s.activation?.decision?.ask.kind, 'berserker');
+  assert.equal(s.activation?.decision?.table, true);
+  assert.equal(code(() => run(s, { type: 'DECIDE', yes: true }, { side: 1, solo: false, decide: 'wait' })), 'NOT_YOURS');
+  run(s, { type: 'DECIDE', yes: false }, { side: 0, solo: false, d20: () => 1, decide: 'wait' });
+  // The Action is resolved and the Hostiles' turn has gone on (another Activation, or its end).
+  assert.equal(s.activation?.decision, undefined);
+  assert.ok(oni.hp < oni.maxHp);
+  assert.ok(!s.hostile || s.activation?.action === null || s.activation?.decision !== undefined);
+});

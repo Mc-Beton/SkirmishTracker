@@ -280,5 +280,6 @@ export function boonText(fx: Boon): string {
 
 /** The engine calls the sides Blue and Red; on this table they are the two players. */
 export function withNames(text: string, players: [string | null, string | null]): string {
-  return text.replace(/\bBlue\b/g, players[0] ?? "Player 1").replace(/\bRed\b/g, players[1] ?? "Player 2");
+  // Not inside a model's name: "Red Rasetsu", "Blue Yaksha" (there a capitalised word follows the colour).
+  return text.replace(/\bBlue\b(?! [A-Z][a-z])/g, players[0] ?? "Player 1").replace(/\bRed\b(?! [A-Z][a-z])/g, players[1] ?? "Player 2");
 }

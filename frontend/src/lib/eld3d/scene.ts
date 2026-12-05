@@ -233,7 +233,7 @@ export class TableScene {
     sc.far = 90;
     sun.shadow.bias = -0.0005;
     this.scene.add(sun);
-    this.world = new World(this.scene, sun, hemi, this.renderer, { sanctuary: options.surroundings, grass: options.grass });
+    this.world = new World(this.scene, sun, hemi, this.renderer, { sanctuary: options.surroundings, grass: options.grass, turned: seat === 1 });
 
     this.scene.add(this.tableGroup, this.zoneGroup, this.overlayGroup, this.markerGroup, this.figureGroup, this.ring, this.activeRing, this.tokenRing, this.rangeGroup, this.templateGroup);
 
