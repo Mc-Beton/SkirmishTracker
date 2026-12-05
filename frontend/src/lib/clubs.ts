@@ -3,6 +3,8 @@
 
 export type ClubPerson = { id: string; name: string; since: string };
 export type ClubListed = { id: string; name: string; owner: string; members: number };
+/** A row of the list of teams. `id` and `owner` are null for a name typed in by hand that nobody has founded yet. */
+export type TeamRow = { position: number; id: string | null; name: string; owner: string | null; members: number; rated: number; elo: number | null; games: number };
 export type ClubView = {
   id: string;
   name: string;

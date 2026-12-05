@@ -158,6 +158,28 @@ public class ClubStore {
         return jdbc.query(LISTED + " where lower(c.name) like ? order by c.name limit ?", (rs, i) -> listed(rs), like, limit);
     }
 
+    /** A player and the name of their team: a founded team's, or one typed in by hand before teams existed. */
+    public record Named(UUID userId, String club) {
+    }
+
+    /** Every player who has a team name on their profile. */
+    public List<Named> namedPlayers() {
+        return jdbc.query("select id, club from users where club is not null and btrim(club) <> ''",
+                (rs, i) -> new Named(rs.getObject("id", UUID.class), rs.getString("club").strip()));
+    }
+
+    /** Players without a team who typed in this team name by hand (any case), at most {@code limit}. */
+    public List<UUID> typedIn(String name, UUID except, int limit) {
+        return jdbc.query("select u.id from users u where lower(btrim(u.club)) = lower(?) and u.id <> ? "
+                        + "and not exists (select 1 from club_members m where m.user_id = u.id) limit ?",
+                (rs, i) -> rs.getObject("id", UUID.class), name, except, limit);
+    }
+
+    /** Every founded team. */
+    public List<Listed> all() {
+        return jdbc.query(LISTED + " order by c.name", (rs, i) -> listed(rs));
+    }
+
     public boolean userExists(UUID userId) {
         Integer n = jdbc.queryForObject("select count(*) from users where id = ?", Integer.class, userId);
         return n != null && n > 0;

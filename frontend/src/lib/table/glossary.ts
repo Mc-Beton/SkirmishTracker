@@ -17,6 +17,31 @@ export interface Rule {
   summary?: boolean;
   /** A Spell: the Spellcraft it is printed under in the Spellbook. */
   school?: string;
+  /** The text set out as cards (a Spell with its numbers, the Spells of a Spellcraft, the levels of a Combat Art). */
+  sections?: RuleSection[];
+}
+
+/** One card of a rule: a heading, its text, and the numbers of its line as a small table. */
+export interface RuleSection {
+  title?: string;
+  sub?: string;
+  text: string;
+  stats?: [label: string, value: string][];
+}
+
+/** "PW 11 · Type: Spell, Sorcery, Ranged · RCH 16 · STK 3" as the cells of a table. */
+function spellStats(line: string): [string, string][] | null {
+  const m = /^(?:PW (.+?) · )?Type: (.+?)(?: · RCH (.+?))?(?: · STK (.+))?$/.exec(line);
+  if (!m) return null;
+  return [["PW", m[1] ?? "–"], ["Type", m[2]!], ["RCH", m[3] ?? "–"], ["STK", m[4] ?? "–"]];
+}
+
+/** A Spell's entry as a card: its Effect, and its numbers under it. */
+function spellSection(rule: Rule, title?: string, sub?: string): RuleSection {
+  const paras = rule.text.split("\n\n");
+  const stats = spellStats(paras[paras.length - 1] ?? "");
+  const body = paras.slice(1, stats ? -1 : undefined).join("\n\n");
+  return { ...(title ? { title } : {}), sub: sub ?? paras[0]!, text: body || "–", ...(stats ? { stats } : {}) };
 }
 
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
@@ -26,7 +51,25 @@ export const ruleKey = (term: string): string =>
   term.replace(/\s*\([^)]*\)/g, "").trim().replace(/\s+(?:I|II|III|IV|V)(?:\/(?:I|II|III|IV|V))*$/, "").trim().toLowerCase();
 
 // An Upgrade is named on its card by artwork: the name comes from the table's own list.
-const ENTRIES: Rule[] = (data.entries as Rule[]).map((e) => (e.kind === "upgrade" ? { ...e, name: upgradeById(e.key)?.name ?? e.name } : e));
+const ENTRIES: Rule[] = (data.entries as Rule[]).map((e) => {
+  if (e.kind === "upgrade") {
+    // "Perk · 3 PTS · Limit: 2" on the first line: the kind of the card, its cost and its limit.
+    const [head, ...rest] = e.text.split("\n\n");
+    const m = /^(.+?) · (\d+|\?) PTS · Limit: (.+)$/.exec(head ?? "");
+    return { ...e, name: upgradeById(e.key)?.name ?? e.name, ...(m ? { sections: [{ text: rest.join("\n\n") || "–", stats: [["Card", m[1]!], ["Cost", `${m[2]} PTS`], ["Limit", m[3]!]] as [string, string][] }] } : {}) };
+  }
+  if (e.kind === "spell") return { ...e, sections: [spellSection(e)] };
+  if (e.kind === "art") {
+    // A Combat Art: a sentence, then its levels – one card a level.
+    const paras = e.text.split("\n\n");
+    const levels = paras.filter((p) => /^(I|II|III|IV|V) – /.test(p));
+    const intro = paras.filter((p) => !levels.includes(p)).join("\n\n");
+    if (levels.length > 0) {
+      return { ...e, sections: [...(intro ? [{ text: intro }] : []), ...levels.map((p) => ({ title: `${e.name} ${p.slice(0, p.indexOf(" – "))}`, text: p.slice(p.indexOf(" – ") + 3) }))] };
+    }
+  }
+  return e;
+});
 
 /** The Spellcrafts whose heading in the Spellbook differs from the name on the cards. */
 const SCHOOL_IN_BOOK: Record<string, string> = {
@@ -59,6 +102,11 @@ for (const school of [...new Set(SPELLS.map((s) => s.school))]) {
     name: school,
     ...(cards.every((x) => x.rule) ? {} : { summary: true }),
     text: cards.map(({ s, rule }) => `${ROMAN[s.level] ?? s.level} – ${s.name} (${s.element}, ${s.kind})\n\n${rule ? rule.text.split("\n\n").slice(1).join("\n\n") : s.text}`).join("\n\n"),
+    sections: cards.map(({ s, rule }) => {
+      const title = `${ROMAN[s.level] ?? s.level} · ${s.name}`;
+      const sub = `${s.element} · ${s.kind}`;
+      return rule ? spellSection(rule, title, sub) : { title, sub, text: s.text };
+    }),
   });
 }
 

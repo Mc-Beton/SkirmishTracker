@@ -1,6 +1,7 @@
 package com.skirmishchronicle.club;
 
 import com.skirmishchronicle.common.CurrentUser;
+import com.skirmishchronicle.common.GameSystem;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -53,6 +54,12 @@ public class ClubController {
     @GetMapping
     public List<ClubStore.Listed> search(@RequestParam(defaultValue = "") String q) {
         return clubs.search(q);
+    }
+
+    /** Every team with its size and the mean rating of its members in a game system (the list of teams). */
+    @GetMapping("/ranking")
+    public List<ClubService.TeamRow> ranking(@RequestParam(required = false) String system) {
+        return clubs.ranking(GameSystem.parse(system));
     }
 
     @GetMapping("/{id}")

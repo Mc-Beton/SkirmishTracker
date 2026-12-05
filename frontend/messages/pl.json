@@ -3030,7 +3030,20 @@
     "askHint": "Prośbę musi zatwierdzić właściciel drużyny.",
     "loginRequired": "Drużyny są dla zalogowanych graczy.",
     "loginToJoin": "Zaloguj się, a potem otwórz link z zaproszeniem jeszcze raz, żeby dołączyć do drużyny.",
-    "login": "Zaloguj się"
+    "login": "Zaloguj się",
+    "listTitle": "Lista drużyn",
+    "noTeamsYet": "Nie ma jeszcze żadnej drużyny.",
+    "colTeam": "Drużyna",
+    "colMembers": "Graczy",
+    "colElo": "Śr. ELO",
+    "colEloHint": "Średnie ELO członków, którzy mają rozegraną grę w tym systemie",
+    "colGames": "Gier",
+    "colAction": "Akcja",
+    "typedIn": "nazwa wpisana ręcznie – drużyna nie jest jeszcze założona",
+    "found": "Załóż tę drużynę",
+    "foundHint": "Zostaniesz właścicielem. Gracze, którzy mają tę nazwę w profilu, dostaną zaproszenie.",
+    "foundConfirm": "Założyć drużynę „{name}”? Zostaniesz jej właścicielem, a gracze z tą nazwą w profilu dostaną zaproszenie.",
+    "listHint": "Kolejność: średnie ELO członków w wybranym systemie gry. Drużyny bez rozegranych gier są na końcu."
   },
   "costs": {
     "title": "Punkty postaci i przedmiotów",

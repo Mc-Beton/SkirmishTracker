@@ -3030,7 +3030,20 @@
     "askHint": "The owner of the team has to accept the request.",
     "loginRequired": "Teams are for signed-in players.",
     "loginToJoin": "Sign in, then open the invitation link again to join the team.",
-    "login": "Sign in"
+    "login": "Sign in",
+    "listTitle": "Teams",
+    "noTeamsYet": "There are no teams yet.",
+    "colTeam": "Team",
+    "colMembers": "Players",
+    "colElo": "Avg ELO",
+    "colEloHint": "Mean ELO of the members who have played a game in this system",
+    "colGames": "Games",
+    "colAction": "Action",
+    "typedIn": "name typed in by hand – the team has not been founded yet",
+    "found": "Found this team",
+    "foundHint": "You become its owner. Players who have this name on their profile get an invitation.",
+    "foundConfirm": "Found the team \"{name}\"? You become its owner, and players with this name on their profile get an invitation.",
+    "listHint": "Order: mean ELO of the members in the selected game system. Teams with no games played come last."
   },
   "costs": {
     "title": "Character and item points",

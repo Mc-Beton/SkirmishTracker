@@ -6,9 +6,12 @@ import com.skirmishchronicle.club.ClubStore.Listed;
 import com.skirmishchronicle.club.ClubStore.Person;
 import com.skirmishchronicle.common.ApiException;
 import com.skirmishchronicle.common.CurrentUser;
+import com.skirmishchronicle.common.GameSystem;
 import com.skirmishchronicle.common.Tokens;
 import com.skirmishchronicle.notification.NotificationService;
 import com.skirmishchronicle.notification.NotificationType;
+import com.skirmishchronicle.rating.Elo;
+import com.skirmishchronicle.rating.RatingService;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,12 +48,14 @@ public class ClubService {
 
     private final ClubStore store;
     private final NotificationService notifications;
+    private final RatingService ratings;
     private final AuditService audit;
 
-    public ClubService(ClubStore store, NotificationService notifications, AuditService audit) {
+    public ClubService(ClubStore store, NotificationService notifications, AuditService audit, RatingService ratings) {
         this.store = store;
         this.notifications = notifications;
         this.audit = audit;
+        this.ratings = ratings;
     }
 
     // ------------------------------------------------------------------ reading
@@ -90,7 +95,66 @@ public class ClubService {
             throw new ApiException(HttpStatus.CONFLICT, "CLUB_NAME_TAKEN");
         }
         audit.record(actor.id(), AUDIT_TYPE, id, "CREATED", name);
+        // Players who typed this team's name in by hand before teams existed are invited at once: they join with one click.
+        for (UUID userId : store.typedIn(name, actor.id(), MAX_OPEN)) {
+            store.putRequest(id, userId, INVITE);
+            notifications.notify(userId, NotificationType.CLUB_INVITATION,
+                    Map.of("team", name, "player", store.userName(actor.id())), "/teams");
+        }
         return get(actor, id);
+    }
+
+    /**
+     * A team in the list of teams. {@code id} and {@code owner} are null for a name players typed in by hand that
+     * nobody has founded as a team yet. {@code elo}: the mean rating of its members who have played in this game
+     * system ({@code rated} of them, {@code games} between them); null when none has.
+     */
+    public record TeamRow(int position, UUID id, String name, String owner, int members, int rated, Integer elo, int games) {
+    }
+
+    /** All teams, the best mean rating first; teams nobody of which has played come last, by name. */
+    @Transactional(readOnly = true)
+    public List<TeamRow> ranking(GameSystem system) {
+        Map<UUID, Elo.Rating> all = ratings.ratings(system);
+        Map<String, Listed> founded = new java.util.HashMap<>();
+        for (Listed c : store.all()) {
+            founded.put(c.name().toLowerCase(java.util.Locale.ROOT), c);
+        }
+        Map<String, List<UUID>> byName = new java.util.LinkedHashMap<>();
+        Map<String, String> shown = new java.util.HashMap<>();
+        for (ClubStore.Named n : store.namedPlayers()) {
+            String key = n.club().toLowerCase(java.util.Locale.ROOT);
+            byName.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(n.userId());
+            shown.putIfAbsent(key, n.club());
+        }
+        for (Map.Entry<String, Listed> e : founded.entrySet()) {
+            byName.putIfAbsent(e.getKey(), List.of());
+        }
+        List<TeamRow> rows = new java.util.ArrayList<>();
+        for (Map.Entry<String, List<UUID>> e : byName.entrySet()) {
+            Listed c = founded.get(e.getKey());
+            int rated = 0;
+            int games = 0;
+            double sum = 0;
+            for (UUID userId : e.getValue()) {
+                Elo.Rating r = all.get(userId);
+                if (r != null && r.games > 0) {
+                    rated++;
+                    games += r.games;
+                    sum += r.value;
+                }
+            }
+            rows.add(new TeamRow(0, c == null ? null : c.id(), c == null ? shown.get(e.getKey()) : c.name(), c == null ? null : c.owner(),
+                    c == null ? e.getValue().size() : c.members(), rated, rated == 0 ? null : (int) Math.round(sum / rated), games));
+        }
+        rows.sort(java.util.Comparator.comparing((TeamRow r) -> r.elo() == null ? Integer.MIN_VALUE : r.elo()).reversed()
+                .thenComparing(TeamRow::name, String.CASE_INSENSITIVE_ORDER));
+        List<TeamRow> out = new java.util.ArrayList<>();
+        for (int i = 0; i < Math.min(rows.size(), 500); i++) {
+            TeamRow r = rows.get(i);
+            out.add(new TeamRow(i + 1, r.id(), r.name(), r.owner(), r.members(), r.rated(), r.elo(), r.games()));
+        }
+        return out;
     }
 
     @Transactional

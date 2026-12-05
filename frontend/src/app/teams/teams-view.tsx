@@ -14,7 +14,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useErrorMessage } from "@/components/auth/use-error-message";
 import { PlayerSearch } from "@/components/table/player-search";
 import { api } from "@/lib/api";
-import type { ClubListed, ClubView, MyClubs } from "@/lib/clubs";
+import type { ClubView, MyClubs, TeamRow } from "@/lib/clubs";
+import { useGameSystem } from "@/components/game-system-provider";
 import type { SearchHit } from "@/lib/players";
 
 /** The player's team (or how to get one): found a team, join by a link, answer invitations, ask to join. */
@@ -29,7 +30,8 @@ export function TeamsView() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<ClubListed[]>([]);
+  const [teams, setTeams] = useState<TeamRow[]>([]);
+  const { system } = useGameSystem();
   const [pick, setPick] = useState<SearchHit | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -75,21 +77,18 @@ export function TeamsView() {
     };
   }, [loading, me, invite, router, errorMessage]);
 
-  // Teams to ask: the search runs as the player types.
-  const hasTeam = !!mine?.club;
+  // The list of teams: founded teams and names typed in by hand, with their size and mean rating in this game system.
+  // Read again whenever the player's own state changes (a team was founded, joined or left).
   useEffect(() => {
-    if (!me || !mine || hasTeam) return;
+    if (!me || !mine) return;
     let active = true;
-    const timer = setTimeout(() => {
-      api<ClubListed[]>("GET", `/api/clubs?${new URLSearchParams({ q: query.trim() })}`)
-        .then((l) => active && setFound(l))
-        .catch(() => active && setFound([]));
-    }, 250);
+    api<TeamRow[]>("GET", `/api/clubs/ranking?system=${system}`)
+      .then((l) => active && setTeams(l))
+      .catch(() => active && setTeams([]));
     return () => {
       active = false;
-      clearTimeout(timer);
     };
-  }, [me, mine, hasTeam, query]);
+  }, [me, mine, system]);
 
   if (!loading && !me) {
     return (
@@ -103,6 +102,8 @@ export function TeamsView() {
   const club = mine.club;
   const owner = club?.you === "OWNER";
   const linkUrl = link ? `${window.location.origin}/teams?invite=${link}` : null;
+  const needle = query.trim().toLocaleLowerCase();
+  const shownTeams = needle ? teams.filter((r) => r.name.toLocaleLowerCase().includes(needle)) : teams;
 
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-4 p-4">
@@ -254,29 +255,61 @@ export function TeamsView() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader><CardTitle>{t("findTitle")}</CardTitle></CardHeader>
-            <CardContent className="grid gap-2">
-              <Input value={query} maxLength={80} placeholder={t("findPlaceholder")} aria-label={t("findTitle")} onChange={(e) => setQuery(e.target.value)} />
-              {found.length === 0 && <p className="text-sm text-muted-foreground">{t("noTeams")}</p>}
-              {found.map((c) => {
-                const asked = mine.requests.some((r) => r.id === c.id);
-                return (
-                  <div key={c.id} className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate"><span className="font-medium">{c.name}</span> <span className="text-xs text-muted-foreground">· {t("ownerIs", { name: c.owner })} · {t("membersN", { n: c.members })}</span></span>
-                    {asked ? (
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => api("DELETE", `/api/clubs/${c.id}/requests`))}><X aria-hidden /> {t("withdraw")}</Button>
-                    ) : (
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => api("POST", `/api/clubs/${c.id}/requests`))}>{t("ask")}</Button>
-                    )}
-                  </div>
-                );
-              })}
-              <p className="text-xs text-muted-foreground">{t("askHint")}</p>
-            </CardContent>
-          </Card>
         </>
       )}
+
+      <Card>
+        <CardHeader><CardTitle>{t(club ? "listTitle" : "findTitle")}</CardTitle></CardHeader>
+        <CardContent className="grid gap-2">
+          <Input value={query} maxLength={80} placeholder={t("findPlaceholder")} aria-label={t("findPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
+          {shownTeams.length === 0 ? <p className="text-sm text-muted-foreground">{t(teams.length === 0 ? "noTeamsYet" : "noTeams")}</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="w-8 py-1.5 pr-2 font-medium">#</th>
+                    <th className="py-1.5 pr-2 font-medium">{t("colTeam")}</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">{t("colMembers")}</th>
+                    <th className="py-1.5 pr-2 text-right font-medium" title={t("colEloHint")}>{t("colElo")}</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">{t("colGames")}</th>
+                    {!club && <th className="py-1.5 font-medium"><span className="sr-only">{t("colAction")}</span></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownTeams.map((r) => {
+                    const asked = r.id !== null && mine.requests.some((x) => x.id === r.id);
+                    return (
+                      <tr key={r.id ?? `typed:${r.name}`} className={`border-b last:border-0 ${club && r.id === club.id ? "bg-primary/10" : ""}`}>
+                        <td className="py-1.5 pr-2 tabular-nums text-muted-foreground">{r.elo === null ? "–" : r.position}</td>
+                        <td className="py-1.5 pr-2">
+                          <span className="font-medium">{r.name}</span>
+                          <span className="block text-xs text-muted-foreground">{r.owner ? t("ownerIs", { name: r.owner }) : t("typedIn")}</span>
+                        </td>
+                        <td className="py-1.5 pr-2 text-right tabular-nums">{r.members}</td>
+                        <td className="py-1.5 pr-2 text-right tabular-nums">{r.elo ?? "–"}</td>
+                        <td className="py-1.5 pr-2 text-right tabular-nums">{r.games}</td>
+                        {!club && (
+                          <td className="py-1.5 text-right">
+                            {r.id === null ? (
+                              <Button size="sm" variant="outline" disabled={busy} title={t("foundHint")}
+                                onClick={() => { if (window.confirm(t("foundConfirm", { name: r.name }))) void run(() => api("POST", "/api/clubs", { name: r.name })); }}>{t("found")}</Button>
+                            ) : asked ? (
+                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => api("DELETE", `/api/clubs/${r.id}/requests`))}><X aria-hidden /> {t("withdraw")}</Button>
+                            ) : (
+                              <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => api("POST", `/api/clubs/${r.id}/requests`))}>{t("ask")}</Button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">{t("listHint")}{!club && ` ${t("askHint")}`}</p>
+        </CardContent>
+      </Card>
     </main>
   );
 }
