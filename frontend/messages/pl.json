@@ -413,7 +413,9 @@
     "HOSTILE_TURN": "Trwa tura Hostile: możesz reagować, a potem kliknąć „Dalej”.",
     "HOSTILE": "Hostile gra stół – nie można nim sterować.",
     "CLUB_ROLE_INVALID": "Nieznana ranga.",
-    "CLUB_TITLE_INVALID": "Tytuł może mieć najwyżej 40 znaków."
+    "CLUB_TITLE_INVALID": "Tytuł może mieć najwyżej 40 znaków.",
+    "TABLE_MATCH_NO_DELETE": "Stołu turniejowego nie można usunąć.",
+    "TABLE_FINISHED_NO_DELETE": "Zakończonej gry nie można usunąć."
   },
   "tournaments": {
     "title": "Turnieje",
@@ -1409,6 +1411,7 @@
       "RESULT_RECORDED": "{tournament}: {opponent} wpisał(a) wynik Waszej gry – {score}.",
       "GAME_STARTED": "{player} rozpoczął(-ęła) z Tobą grę – możesz wpisywać punkty.",
       "TABLE_INVITATION": "{player} zaprasza Cię do gry online na mapie {map}.",
+      "TABLE_DELETE_ASKED": "{player} proponuje usunięcie niedokończonej gry online ({map}).",
       "CLUB_INVITATION": "{player} zaprasza Cię do drużyny {team}.",
       "CLUB_REQUEST": "{player} prosi o przyjęcie do drużyny {team}.",
       "CLUB_DECISION": "Drużyna {team}: {accepted, select, true {zostałeś(-aś) przyjęty(-a)} other {prośba o przyjęcie została odrzucona}}.",
@@ -2506,7 +2509,18 @@
       "avatar": "Avatar – Hostile Tier III, od 2. rundy",
       "centerLine": "linia środkowa",
       "quarters": "ćwiartki"
-    }
+    },
+    "deleteGame": "Usuń grę",
+    "deleteAgree": "Zgódź się na usunięcie",
+    "deleteWithdraw": "Wycofaj usunięcie",
+    "deleteWaiting": "Czeka na zgodę przeciwnika. Kliknij, aby wycofać.",
+    "deleteTheyAsk": "Przeciwnik proponuje usunięcie gry",
+    "deleteHint": "Niedokończoną grę usuwa się za zgodą obu graczy.",
+    "deleteHintAlone": "Przy stole jesteś tylko Ty – gra zostanie usunięta od razu.",
+    "deleteConfirmAlone": "Usunąć tę grę? Tego nie da się cofnąć.",
+    "deleteConfirmAsk": "Zaproponować usunięcie tej gry? Zniknie, gdy przeciwnik też się zgodzi.",
+    "deleteConfirmBoth": "Przeciwnik już się zgodził. Usunąć tę grę? Tego nie da się cofnąć.",
+    "staleHint": "Niedokończone gry, w których przez 14 dni nic się nie dzieje, są usuwane automatycznie."
   },
   "system": {
     "label": "System gry",

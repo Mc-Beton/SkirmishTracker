@@ -303,6 +303,19 @@ public class TableController {
         return tables.command(CurrentUser.from(jwt), id, body.toCommand(), body.asSide());
     }
 
+    public record DeleteRequest(boolean agree) {
+    }
+
+    /**
+     * A player agrees to remove the unfinished game, or takes it back. {@code deleted}: both have agreed (or the
+     * player is alone at the table) and the table is gone.
+     */
+    @PostMapping("/{id}/delete")
+    public Map<String, Boolean> askDelete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                          @RequestBody DeleteRequest body) {
+        return Map.of("deleted", tables.askDelete(CurrentUser.from(jwt), id, body.agree()));
+    }
+
     /** A player confirms the result at the table; once both have, the game is saved (gameId), else gameId is null. */
     @PostMapping("/{id}/confirm-result")
     public Map<String, Object> confirmResult(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

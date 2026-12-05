@@ -32,6 +32,10 @@ public interface GameTableRepository extends JpaRepository<GameTable, UUID> {
 
     Optional<GameTable> findByWatchInviteHash(String hash);
 
+    /** Tables that are not finished and on which nothing has happened since {@code before}; not tournament tables. */
+    @Query("select t from GameTable t where t.status <> :done and t.matchId is null and t.reportedGameId is null and t.updatedAt < :before")
+    List<GameTable> findStale(GameTable.Status done, java.time.Instant before);
+
     @Query("select count(t) from GameTable t where (t.playerA = :userId or t.playerB = :userId) and t.status <> :done")
     long countNotInStatus(UUID userId, GameTable.Status done);
 

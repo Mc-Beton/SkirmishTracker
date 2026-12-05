@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Map as MapIcon, Swords } from "lucide-react";
+import { Mail, Map as MapIcon, Swords, Trash2, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -131,8 +131,8 @@ export function TablesHome() {
           ) : (
             <ul className="grid gap-2">
               {tables.map((x) => (
-                <li key={x.id}>
-                  <Link href={`/tables/${x.id}`} className="flex flex-wrap items-center gap-2 rounded-md border p-2 hover:bg-accent">
+                <li key={x.id} className="flex flex-wrap items-center gap-2">
+                  <Link href={`/tables/${x.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border p-2 hover:bg-accent">
                     <Swords className="size-4" aria-hidden />
                     <span className="font-medium">{x.mode === "SANDBOX" ? t("freeGame") : x.mapName}</span>
                     <span className="text-sm text-muted-foreground">
@@ -141,10 +141,32 @@ export function TablesHome() {
                     {x.role !== "PLAYER" && <Badge variant="secondary" className="ml-auto">{t(`role.${x.role}`)}</Badge>}
                     <Badge variant="outline" className={x.role !== "PLAYER" ? "" : "ml-auto"}>{t(`status.${x.status}`)}</Badge>
                   </Link>
+                  {x.deletable && (() => {
+                    // Alone at the table: removed at once. With an opponent: both have to agree.
+                    const alone = !x.playerB || x.playerB.userId === x.playerA.userId;
+                    const mine = x.deleteOk[x.yourSide] === true;
+                    const theirs = !alone && x.deleteOk[x.yourSide === 0 ? 1 : 0] === true;
+                    const ask = (agree: boolean) => {
+                      if (agree && !window.confirm(t(alone ? "deleteConfirmAlone" : theirs ? "deleteConfirmBoth" : "deleteConfirmAsk"))) return;
+                      setError(null);
+                      api<{ deleted: boolean }>("POST", `/api/tables/${x.id}/delete`, { agree })
+                        .then(() => api<TableSummary[]>("GET", "/api/tables/mine").then(setTables))
+                        .catch((e) => setError(errorMessage(e)));
+                    };
+                    return (
+                      <span className="flex items-center gap-2">
+                        {theirs && !mine && <span className="text-xs text-amber-500">{t("deleteTheyAsk")}</span>}
+                        {mine
+                          ? <Button type="button" size="sm" variant="ghost" title={t("deleteWaiting")} onClick={() => ask(false)}><X aria-hidden /> {t("deleteWithdraw")}</Button>
+                          : <Button type="button" size="sm" variant={theirs ? "default" : "ghost"} title={t(alone ? "deleteHintAlone" : "deleteHint")} onClick={() => ask(true)}><Trash2 aria-hidden /> {t(theirs ? "deleteAgree" : "deleteGame")}</Button>}
+                      </span>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>
           )}
+          <p className="mt-2 text-xs text-muted-foreground">{t("staleHint")}</p>
         </CardContent>
       </Card>
 

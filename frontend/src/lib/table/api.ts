@@ -234,6 +234,10 @@ export type TableSummary = {
   role: TableRole;
   updatedAt: string;
   mode: TableMode;
+  /** An unfinished game of the viewer: it can be removed when both players agree (alone: at once). */
+  deletable: boolean;
+  /** Who has agreed to remove it so far (A, B). */
+  deleteOk: [boolean, boolean];
 };
 
 /** A command for POST /api/tables/{id}/commands (flat, `type` picks the command). */

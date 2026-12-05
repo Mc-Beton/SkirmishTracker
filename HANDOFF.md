@@ -390,6 +390,20 @@ Pełny opis: `docs/online-play.md`. W skrócie:
 - **Niesprawdzone:** osiągnięcia na prawdziwych danych (lokalnie drużyna powstała dziś, więc wszystkie liczniki z gier
   są na zerze) i testy JUnit dla `club/` – nie ma ich.
 
+## 6m. Sprzątanie niedokończonych gier online (5.12.2026, migracja V36)
+
+- **Automatycznie:** `TableService.removeStale()` (codziennie 4:10) usuwa stoły, które nie są zakończone, nie należą do meczu
+  turniejowego, nie mają zgłoszonego wyniku i od `STALE_DAYS = 14` dni nikt nic na nich nie zrobił (`updated_at`).
+  Zdarzenia stołu znikają razem z nim (kaskada).
+- **Ręcznie, za zgodą obu graczy:** `POST /api/tables/{id}/delete {agree}` → `{deleted}`. Gracz sam przy stole (solo, czeka na
+  przeciwnika) usuwa od razu; przy dwóch graczach pierwszy proponuje (`delete_ok_a/b`, powiadomienie `TABLE_DELETE_ASKED`),
+  drugi się zgadza i stół znika; propozycję można wycofać (`agree: false`). Propozycja nie odświeża `updated_at`.
+- Nie da się usunąć gry zakończonej (`TABLE_FINISHED_NO_DELETE`) ani stołu meczu turniejowego (`TABLE_MATCH_NO_DELETE`);
+  obcy dostaje 404. Sędzia i obserwatorzy nie mają tu głosu.
+- UI: przyciski w wierszu listy „Moje stoły” (`tables-home.tsx`) + informacja o 14 dniach.
+- Sprawdzone lokalnie w przeglądarce: usunięcie solo, propozycja + zgoda drugiego gracza, 404 dla obcego, 409 dla zakończonej.
+  **Nie sprawdzone:** samo zadanie nocne (nie było stołu starszego niż 14 dni) – brak testu integracyjnego.
+
 ## 7. Dokumentacja w repo
 
 - `docs/game-content-model.md` – model treści gry (frakcje, postacie, scheme, scenariusze).

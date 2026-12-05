@@ -413,7 +413,9 @@
     "HOSTILE_TURN": "It is the Hostiles' turn: you can react, then press \"Go on\".",
     "HOSTILE": "The table plays the Hostiles – you cannot control them.",
     "CLUB_ROLE_INVALID": "Unknown rank.",
-    "CLUB_TITLE_INVALID": "A title can have 40 characters at most."
+    "CLUB_TITLE_INVALID": "A title can have 40 characters at most.",
+    "TABLE_MATCH_NO_DELETE": "A tournament table cannot be removed.",
+    "TABLE_FINISHED_NO_DELETE": "A finished game cannot be removed."
   },
   "tournaments": {
     "title": "Tournaments",
@@ -1409,6 +1411,7 @@
       "RESULT_RECORDED": "{tournament}: {opponent} entered the result of your game – {score}.",
       "GAME_STARTED": "{player} started a game with you – you can enter points.",
       "TABLE_INVITATION": "{player} invites you to an online game on {map}.",
+      "TABLE_DELETE_ASKED": "{player} asks to remove your unfinished online game ({map}).",
       "CLUB_INVITATION": "{player} invites you to the team {team}.",
       "CLUB_REQUEST": "{player} asks to join the team {team}.",
       "CLUB_DECISION": "Team {team}: {accepted, select, true {you have been accepted} other {your request was declined}}.",
@@ -2506,7 +2509,18 @@
       "avatar": "Avatar – Tier III Hostile, from round 2",
       "centerLine": "center line",
       "quarters": "Quarters"
-    }
+    },
+    "deleteGame": "Remove the game",
+    "deleteAgree": "Agree to remove",
+    "deleteWithdraw": "Take the removal back",
+    "deleteWaiting": "Waiting for the other player to agree. Click to take it back.",
+    "deleteTheyAsk": "The other player asks to remove the game",
+    "deleteHint": "An unfinished game is removed when both players agree.",
+    "deleteHintAlone": "You are alone at this table – the game is removed at once.",
+    "deleteConfirmAlone": "Remove this game? This cannot be undone.",
+    "deleteConfirmAsk": "Ask to remove this game? It goes once the other player agrees too.",
+    "deleteConfirmBoth": "The other player has already agreed. Remove this game? This cannot be undone.",
+    "staleHint": "Unfinished games nothing has happened in for 14 days are removed automatically."
   },
   "system": {
     "label": "Game system",

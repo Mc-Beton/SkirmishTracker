@@ -22,6 +22,8 @@ public enum NotificationType {
     GAME_CONFIRMED,
     GAME_REJECTED,
     TABLE_INVITATION,
+    /** The other player asks to remove the unfinished online game. */
+    TABLE_DELETE_ASKED,
     // players' teams
     CLUB_INVITATION,
     CLUB_REQUEST,

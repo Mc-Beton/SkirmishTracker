@@ -66,9 +66,16 @@ public class TableService {
                               Map<String, TableLibraryService.TerrainView> assets) {
     }
 
+    /**
+     * {@code deletable}: an unfinished game the viewer plays in, which they may ask to remove; {@code deleteOk}: who
+     * has agreed so far (A, B).
+     */
     public record Summary(UUID id, String status, String mapName, TableView.Player playerA, TableView.Player playerB,
-                          int yourSide, String role, Instant updatedAt, String mode) {
+                          int yourSide, String role, Instant updatedAt, String mode, boolean deletable, List<Boolean> deleteOk) {
     }
+
+    /** Unfinished tables are removed after this many days without a move. */
+    static final int STALE_DAYS = 14;
 
     /** A model profile for the free game's model list. */
     public record ProfileView(String code, String name, String size, List<String> factions, List<String> classes) {
@@ -619,7 +626,67 @@ public class TableService {
         all.sort(java.util.Comparator.comparing(GameTable::getUpdatedAt).reversed());
         return all.stream().map(t -> new Summary(t.getId(), t.getStatus().name(), t.getMapName(),
                 player(t.getPlayerA(), 0), t.getPlayerB() == null ? null : player(t.getPlayerB(), 1),
-                t.sideOf(actor.id()), role(actor, t).name(), t.getUpdatedAt(), t.getMode().name())).toList();
+                t.sideOf(actor.id()), role(actor, t).name(), t.getUpdatedAt(), t.getMode().name(),
+                t.sideOf(actor.id()) >= 0 && unfinished(t), List.of(t.isDeleteOk(0), t.isDeleteOk(1)))).toList();
+    }
+
+    /** A game that can still be removed: not finished, not saved as a played game, not a tournament table. */
+    private boolean unfinished(GameTable t) {
+        if (t.getStatus() == GameTable.Status.FINISHED || t.getReportedGameId() != null || t.getMatchId() != null) {
+            return false;
+        }
+        return !(t.isGame() && "finished".equals(game.summary(t).path("phase").asText()));
+    }
+
+    /**
+     * A player agrees to remove the unfinished game (or takes that back). The table goes, with everything on it, once
+     * both players have agreed – at once while the other seat is empty. Returns true when the table was removed.
+     */
+    @Transactional
+    public boolean askDelete(CurrentUser actor, UUID id, boolean agree) {
+        GameTable t = tables.findByIdForUpdate(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TABLE_NOT_FOUND"));
+        int side = t.sideOf(actor.id());
+        if (side < 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "TABLE_NOT_FOUND");
+        }
+        if (t.getMatchId() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "TABLE_MATCH_NO_DELETE");
+        }
+        if (!unfinished(t)) {
+            throw new ApiException(HttpStatus.CONFLICT, "TABLE_FINISHED_NO_DELETE");
+        }
+        boolean alone = t.getPlayerB() == null || t.getPlayerB().equals(t.getPlayerA());
+        boolean before = t.isDeleteOk(side);
+        t.deleteAsked(side, agree);
+        if (agree && (alone || (t.isDeleteOk(0) && t.isDeleteOk(1)))) {
+            remove(t);
+            return true;
+        }
+        if (agree && !before && !alone) {
+            UUID other = side == 0 ? t.getPlayerB() : t.getPlayerA();
+            notifications.notify(other, NotificationType.TABLE_DELETE_ASKED,
+                    Map.of("player", player(actor.id(), side).name(), "map", t.getMapName()), "/tables");
+        }
+        live.tableChangedAfterCommit(t.getId(), 0);
+        return false;
+    }
+
+    /** Every night: unfinished tables nothing has happened on for 14 days go, with their events. */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 10 4 * * *")
+    @Transactional
+    public void removeStale() {
+        Instant before = Instant.now().minus(java.time.Duration.ofDays(STALE_DAYS));
+        for (GameTable t : tables.findStale(GameTable.Status.FINISHED, before)) {
+            if (unfinished(t)) {
+                remove(t);
+            }
+        }
+    }
+
+    /** The table is gone; its events and observers go with it (ON DELETE CASCADE). */
+    private void remove(GameTable t) {
+        tables.delete(t);
+        tables.flush();
     }
 
     // ------------------------------------------------------------------ play

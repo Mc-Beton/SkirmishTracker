@@ -150,6 +150,13 @@ public class GameTable extends AbstractEntity {
     @Column(name = "result_ok_a", nullable = false)
     private boolean resultOkA;
 
+    /** Who has agreed to remove the unfinished game (both have to; one player alone while the other seat is empty). */
+    @Column(name = "delete_ok_a", nullable = false)
+    private boolean deleteOkA;
+
+    @Column(name = "delete_ok_b", nullable = false)
+    private boolean deleteOkB;
+
     @Column(name = "result_ok_b", nullable = false)
     private boolean resultOkB;
 
@@ -411,6 +418,20 @@ public class GameTable extends AbstractEntity {
 
     public UUID getReportedGameId() {
         return reportedGameId;
+    }
+
+    /** A player agrees to remove the unfinished game, or takes that back. */
+    public void deleteAsked(int side, boolean agree) {
+        if (side == 0) {
+            this.deleteOkA = agree;
+        } else {
+            this.deleteOkB = agree;
+        }
+        // not an activity on the table: the day of the last move stays what it was
+    }
+
+    public boolean isDeleteOk(int side) {
+        return side == 0 ? deleteOkA : deleteOkB;
     }
 
     /** A player confirms the result of the finished game. */
