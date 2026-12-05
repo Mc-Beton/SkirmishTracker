@@ -80,7 +80,7 @@ export function TeamsView() {
   // The list of teams: founded teams and names typed in by hand, with their size and mean rating in this game system.
   // Read again whenever the player's own state changes (a team was founded, joined or left).
   useEffect(() => {
-    if (!me || !mine) return;
+    if (loading || (me && !mine)) return;
     let active = true;
     api<TeamRow[]>("GET", `/api/clubs/ranking?system=${system}`)
       .then((l) => active && setTeams(l))
@@ -88,19 +88,16 @@ export function TeamsView() {
     return () => {
       active = false;
     };
-  }, [me, mine, system]);
+  }, [loading, me, mine, system]);
 
-  if (!loading && !me) {
-    return (
-      <main className="mx-auto grid w-full max-w-3xl gap-4 p-4">
-        <h1 className="font-display text-2xl">{t("title")}</h1>
-        <Alert>{t(invite ? "loginToJoin" : "loginRequired")} <Link className="underline" href="/login">{t("login")}</Link></Alert>
-      </main>
-    );
-  }
-  if (!me || !mine) return <p className="p-6 text-muted-foreground">{error ?? t("loading")}</p>;
-  const club = mine.club;
+  if (loading || (me && !mine)) return <p className="p-6 text-muted-foreground">{error ?? t("loading")}</p>;
+  // A visitor who is not signed in sees the list of teams only.
+  const guest = !me;
+  const state: MyClubs = mine ?? { club: null, invitations: [], requests: [] };
+  const club = state.club;
   const owner = club?.you === "OWNER";
+  /** The owner and officers invite players and answer requests. */
+  const manager = owner || club?.you === "OFFICER";
   const linkUrl = link ? `${window.location.origin}/teams?invite=${link}` : null;
   const needle = query.trim().toLocaleLowerCase();
   const shownTeams = needle ? teams.filter((r) => r.name.toLocaleLowerCase().includes(needle)) : teams;
@@ -109,16 +106,18 @@ export function TeamsView() {
     <main className="mx-auto grid w-full max-w-3xl gap-4 p-4">
       <h1 className="font-display text-2xl">{t("title")}</h1>
       {error && <Alert variant="destructive">{error}</Alert>}
+      {guest && <Alert>{t(invite ? "loginToJoin" : "loginRequired")} <Link className="underline" href="/login">{t("login")}</Link></Alert>}
 
-      {club ? (
+      {guest ? null : club ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-2">
-              {club.name}
+              <Link href={`/teams/${club.id}`} className="hover:underline">{club.name}</Link>
               {owner && <span className="rounded bg-primary/15 px-2 py-0.5 text-xs font-normal text-primary">{t("youOwn")}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
+            <p className="text-sm"><Link href={`/teams/${club.id}`} className="underline">{t("openPage")}</Link> <span className="text-muted-foreground">– {t("openPageHint")}</span></p>
             <ul className="grid gap-1">
               {club.members.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
@@ -140,7 +139,7 @@ export function TeamsView() {
               ))}
             </ul>
 
-            {owner && club.requests.length > 0 && (
+            {manager && club.requests.length > 0 && (
               <section className="grid gap-1">
                 <h2 className="text-sm font-semibold">{t("requestsTitle")}</h2>
                 {club.requests.map((p) => (
@@ -153,7 +152,7 @@ export function TeamsView() {
               </section>
             )}
 
-            {owner && (
+            {manager && (
               <section className="grid gap-2">
                 <h2 className="text-sm font-semibold">{t("inviteTitle")}</h2>
                 <div className="flex flex-wrap items-end gap-2">
@@ -169,7 +168,7 @@ export function TeamsView() {
                     <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => api("DELETE", `/api/clubs/${club.id}/invitations/${p.id}`))}><X aria-hidden /> {t("cancel")}</Button>
                   </div>
                 ))}
-                <div className="flex flex-wrap items-center gap-2">
+                {owner && <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" disabled={busy}
                     onClick={() => void run(async () => { setLink((await api<{ invite: string }>("POST", `/api/clubs/${club.id}/link`)).invite); setCopied(false); })}>
                     {t(club.hasLink ? "newLink" : "makeLink")}
@@ -177,7 +176,7 @@ export function TeamsView() {
                   {club.hasLink && (
                     <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(async () => { await api("DELETE", `/api/clubs/${club.id}/link`); setLink(null); })}>{t("closeLink")}</Button>
                   )}
-                </div>
+                </div>}
                 {linkUrl && (
                   <div className="flex items-center gap-2">
                     <Input readOnly value={linkUrl} aria-label={t("linkLabel")} onFocus={(e) => e.currentTarget.select()} />
@@ -186,7 +185,7 @@ export function TeamsView() {
                     </Button>
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground">{t("linkHint")}</p>
+                {owner && <p className="text-xs text-muted-foreground">{t("linkHint")}</p>}
               </section>
             )}
 
@@ -216,7 +215,7 @@ export function TeamsView() {
             ) : (
               <div className="border-t pt-3">
                 <Button size="sm" variant="outline" disabled={busy}
-                  onClick={() => { if (window.confirm(t("leaveConfirm", { name: club.name }))) void run(() => api("DELETE", `/api/clubs/${club.id}/members/${me.id}`)); }}>
+                  onClick={() => { if (window.confirm(t("leaveConfirm", { name: club.name }))) void run(() => api("DELETE", `/api/clubs/${club.id}/members/${me!.id}`)); }}>
                   <LogOut aria-hidden /> {t("leave")}
                 </Button>
               </div>
@@ -225,11 +224,11 @@ export function TeamsView() {
         </Card>
       ) : (
         <>
-          {mine.invitations.length > 0 && (
+          {state.invitations.length > 0 && (
             <Card>
               <CardHeader><CardTitle>{t("myInvitations")}</CardTitle></CardHeader>
               <CardContent className="grid gap-1">
-                {mine.invitations.map((c) => (
+                {state.invitations.map((c) => (
                   <div key={c.id} className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
                     <span className="min-w-0 flex-1 truncate"><span className="font-medium">{c.name}</span> <span className="text-xs text-muted-foreground">· {t("ownerIs", { name: c.owner })}</span></span>
                     <Button size="sm" disabled={busy} onClick={() => void run(() => api("POST", `/api/clubs/${c.id}/invitations/accept`))}><Check aria-hidden /> {t("join")}</Button>
@@ -259,7 +258,7 @@ export function TeamsView() {
       )}
 
       <Card>
-        <CardHeader><CardTitle>{t(club ? "listTitle" : "findTitle")}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t(club || guest ? "listTitle" : "findTitle")}</CardTitle></CardHeader>
         <CardContent className="grid gap-2">
           <Input value={query} maxLength={80} placeholder={t("findPlaceholder")} aria-label={t("findPlaceholder")} onChange={(e) => setQuery(e.target.value)} />
           {shownTeams.length === 0 ? <p className="text-sm text-muted-foreground">{t(teams.length === 0 ? "noTeamsYet" : "noTeams")}</p> : (
@@ -272,23 +271,23 @@ export function TeamsView() {
                     <th className="py-1.5 pr-2 text-right font-medium">{t("colMembers")}</th>
                     <th className="py-1.5 pr-2 text-right font-medium" title={t("colEloHint")}>{t("colElo")}</th>
                     <th className="py-1.5 pr-2 text-right font-medium">{t("colGames")}</th>
-                    {!club && <th className="py-1.5 font-medium"><span className="sr-only">{t("colAction")}</span></th>}
+                    {!club && !guest && <th className="py-1.5 font-medium"><span className="sr-only">{t("colAction")}</span></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {shownTeams.map((r) => {
-                    const asked = r.id !== null && mine.requests.some((x) => x.id === r.id);
+                    const asked = r.id !== null && state.requests.some((x) => x.id === r.id);
                     return (
                       <tr key={r.id ?? `typed:${r.name}`} className={`border-b last:border-0 ${club && r.id === club.id ? "bg-primary/10" : ""}`}>
                         <td className="py-1.5 pr-2 tabular-nums text-muted-foreground">{r.elo === null ? "–" : r.position}</td>
                         <td className="py-1.5 pr-2">
-                          <span className="font-medium">{r.name}</span>
+                          {r.id ? <Link href={`/teams/${r.id}`} className="font-medium hover:underline">{r.name}</Link> : <span className="font-medium">{r.name}</span>}
                           <span className="block text-xs text-muted-foreground">{r.owner ? t("ownerIs", { name: r.owner }) : t("typedIn")}</span>
                         </td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{r.members}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{r.elo ?? "–"}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{r.games}</td>
-                        {!club && (
+                        {!club && !guest && (
                           <td className="py-1.5 text-right">
                             {r.id === null ? (
                               <Button size="sm" variant="outline" disabled={busy} title={t("foundHint")}
@@ -307,7 +306,7 @@ export function TeamsView() {
               </table>
             </div>
           )}
-          <p className="text-xs text-muted-foreground">{t("listHint")}{!club && ` ${t("askHint")}`}</p>
+          <p className="text-xs text-muted-foreground">{t("listHint")}{!club && !guest && ` ${t("askHint")}`}</p>
         </CardContent>
       </Card>
     </main>

@@ -367,6 +367,29 @@ Pełny opis: `docs/online-play.md`. W skrócie:
   frontend: `tsc --noEmit`, eslint, parytet PL/EN przechodzą. Nieklikane w przeglądarce – sprawdzić zwłaszcza, czy
   przycisk nie zasłania niczego na ekranie gry online (`fixed bottom-3 left-3 z-[60]`).
 
+## 6l. Drużyny graczy (5.12.2026, migracje V32 i V35)
+
+- Pakiet `club/`: `ClubStore` (JDBC), `ClubService` (zmiany – każda metoda sprawdza, kto pyta), `ClubPageService`
+  (strona drużyny i osiągnięcia), `ClubController` (`/api/clubs`). Frontend: `/teams` (lista + moja drużyna),
+  `/teams/{id}` (strona drużyny). To nie są drużyny turniejowe (`teams` / `team_members`).
+- **Lista drużyn** – `GET /api/clubs/ranking?system=` (publiczne): drużyny założone i nazwy wpisane kiedyś ręcznie
+  w profilu (`users.club` bez wiersza w `clubs`), liczba graczy, średnie ELO członków z rozegraną grą, liczba gier.
+  Nazwę wpisaną ręcznie można założyć jako drużynę; gracze z tą nazwą w profilu dostają wtedy zaproszenie.
+- **Rangi** – właściciel (`clubs.owner_id`, w UI „Lider”), `club_members.role`: `OFFICER` (zaprasza i rozpatruje
+  prośby – `managed()`), `MEMBER`. `club_members.title` – dowolny tytuł (do 40 znaków), tylko ozdoba. Rangi i tytuły
+  nadaje lider: `PUT /api/clubs/{id}/members/{userId}/role|title`. Przekazanie drużyny robi z dawnego lidera oficera.
+- **Historia członkostwa** – `club_history` (kto, od kiedy, do kiedy); dopisywana przy dołączeniu, zamykana przy
+  odejściu, znika z drużyną.
+- **Strona drużyny** – `GET /api/clubs/{id}/page?system=` (publiczne, także bez logowania): członkowie z rangą,
+  tytułem, ELO i liczbą gier; miejsce i średnie ELO drużyny; osiągnięcia.
+- **Osiągnięcia** liczone w locie, bez tabel i bez ręcznego przyznawania, tylko z czasu członkostwa: `GAMES`, `WINS`,
+  `TOURNAMENT_GAMES` (z `RatingService.games`), `PODIUMS` (miejsca 1–3 w zakończonych turniejach od 4 graczy),
+  `TOGETHER` (turnieje z co najmniej 3 członkami), `VETERANS` (ELO ≥ 1600), `MEMBERS`, `YEARS`. Każde ma progi
+  (`goals`) i listę graczy z udziałem; gracz, który odszedł, zostaje jako „były członek”.
+- Świadomie bez: czatu / tablicy ogłoszeń, ręcznych odznak, prywatnych drużyn.
+- **Niesprawdzone:** osiągnięcia na prawdziwych danych (lokalnie drużyna powstała dziś, więc wszystkie liczniki z gier
+  są na zerze) i testy JUnit dla `club/` – nie ma ich.
+
 ## 7. Dokumentacja w repo
 
 - `docs/game-content-model.md` – model treści gry (frakcje, postacie, scheme, scenariusze).

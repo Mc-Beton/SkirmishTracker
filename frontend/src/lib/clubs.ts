@@ -11,11 +11,29 @@ export type ClubView = {
   ownerId: string;
   ownerName: string;
   members: ClubPerson[];
-  you: "OWNER" | "MEMBER" | "INVITED" | "REQUESTED" | "NONE";
+  you: "OWNER" | "OFFICER" | "MEMBER" | "INVITED" | "REQUESTED" | "NONE";
   /** For the owner: players they invited and players who asked to join. */
   invitations: ClubPerson[];
   requests: ClubPerson[];
   hasLink: boolean;
+};
+/** A team's public page (GET /api/clubs/{id}/page). */
+export type TeamMember = { id: string; name: string; role: "OWNER" | "OFFICER" | "MEMBER"; title: string | null; since: string; elo: number | null; games: number };
+export type TeamContributor = { id: string; name: string; value: number; former: boolean };
+/** `level` of the rising `goals` are reached by `value`. */
+export type TeamAchievement = { code: string; value: number; goals: number[]; level: number; contributors: TeamContributor[] };
+export type TeamPage = {
+  id: string;
+  name: string;
+  createdAt: string;
+  ownerId: string;
+  ownerName: string;
+  you: "OWNER" | "OFFICER" | "MEMBER" | "NONE";
+  position: number | null;
+  elo: number | null;
+  rated: number;
+  members: TeamMember[];
+  achievements: TeamAchievement[];
 };
 /** The player's own team, the teams that invited them and the teams they asked to join. */
 export type MyClubs = { club: ClubView | null; invitations: ClubListed[]; requests: ClubListed[] };

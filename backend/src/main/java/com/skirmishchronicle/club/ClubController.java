@@ -16,13 +16,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Players' teams. Signed-in users only (as everything under /api that is not listed as public). */
+/** Players' teams. Signed-in users only, except the list of teams and a team's page (public, see SecurityConfig). */
 @RestController
 @RequestMapping("/api/clubs")
 public class ClubController {
@@ -36,10 +37,18 @@ public class ClubController {
     public record InviteRequest(@NotNull @Size(max = 100) String invite) {
     }
 
-    private final ClubService clubs;
+    public record RoleRequest(@NotNull @Size(max = 10) String role) {
+    }
 
-    public ClubController(ClubService clubs) {
+    public record TitleRequest(@Size(max = 40) String title) {
+    }
+
+    private final ClubService clubs;
+    private final ClubPageService pages;
+
+    public ClubController(ClubService clubs, ClubPageService pages) {
         this.clubs = clubs;
+        this.pages = pages;
     }
 
     private static CurrentUser user(Jwt jwt) {
@@ -152,6 +161,27 @@ public class ClubController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void transfer(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody UserRequest body) {
         clubs.transfer(user(jwt), id, body.userId());
+    }
+
+    /** A team's page: members, ranks, achievements. Public (the caller may be anonymous). */
+    @GetMapping("/{id}/page")
+    public ClubPageService.TeamPage page(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                         @RequestParam(required = false) String system) {
+        return pages.page(user(jwt), id, GameSystem.parse(system));
+    }
+
+    @PutMapping("/{id}/members/{userId}/role")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID userId,
+                        @Valid @RequestBody RoleRequest body) {
+        clubs.setRole(user(jwt), id, userId, body.role());
+    }
+
+    @PutMapping("/{id}/members/{userId}/title")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setTitle(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID userId,
+                         @Valid @RequestBody TitleRequest body) {
+        clubs.setTitle(user(jwt), id, userId, body.title());
     }
 
     @DeleteMapping("/{id}/members/{userId}")

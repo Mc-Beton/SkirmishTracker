@@ -37,7 +37,7 @@ public class ClubService {
     private static final String INVITE = "INVITE";
     private static final String REQUEST = "REQUEST";
 
-    /** you: OWNER, MEMBER, INVITED, REQUESTED or NONE. invitations / requests / hasLink: for the owner only. */
+    /** you: OWNER, OFFICER, MEMBER, INVITED, REQUESTED or NONE. invitations / requests: for the owner and officers; hasLink: for the owner. */
     public record ClubView(UUID id, String name, UUID ownerId, String ownerName, List<Person> members, String you,
                            List<Person> invitations, List<Person> requests, boolean hasLink) {
     }
@@ -199,7 +199,7 @@ public class ClubService {
     /** The owner invites a player by name; the player accepts or declines. */
     @Transactional
     public void invite(CurrentUser actor, UUID id, UUID userId) {
-        Club c = owned(actor, id);
+        Club c = managed(actor, id);
         if (userId == null || userId.equals(actor.id()) || !store.userExists(userId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND");
         }
@@ -222,14 +222,14 @@ public class ClubService {
 
     @Transactional
     public void cancelInvitation(CurrentUser actor, UUID id, UUID userId) {
-        owned(actor, id);
+        managed(actor, id);
         store.deleteRequest(id, userId, INVITE);
     }
 
     /** The owner answers a player who asked to join. */
     @Transactional
     public void decideRequest(CurrentUser actor, UUID id, UUID userId, boolean accept) {
-        Club c = owned(actor, id);
+        Club c = managed(actor, id);
         if (!REQUEST.equals(store.requestKind(id, userId).orElse(null))) {
             throw new ApiException(HttpStatus.NOT_FOUND, "CLUB_NO_REQUEST");
         }
@@ -241,6 +241,34 @@ public class ClubService {
         notifications.notify(userId, NotificationType.CLUB_DECISION, Map.of("team", c.name(), "accepted", accept), "/teams");
     }
 
+    /** The owner makes a member an officer (who may invite players and answer requests), or a plain member again. */
+    @Transactional
+    public void setRole(CurrentUser actor, UUID id, UUID userId, String role) {
+        Club c = owned(actor, id);
+        if (!"MEMBER".equals(role) && !"OFFICER".equals(role)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CLUB_ROLE_INVALID");
+        }
+        if (userId == null || userId.equals(c.ownerId()) || !store.isMember(id, userId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CLUB_NOT_MEMBER");
+        }
+        store.setRole(id, userId, role);
+        audit.record(actor.id(), AUDIT_TYPE, id, "ROLE", store.userName(userId) + " -> " + role);
+    }
+
+    /** The owner gives a member (or themselves) a title: a label next to the name, with no rights. Blank clears it. */
+    @Transactional
+    public void setTitle(CurrentUser actor, UUID id, UUID userId, String rawTitle) {
+        owned(actor, id);
+        if (userId == null || !store.isMember(id, userId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CLUB_NOT_MEMBER");
+        }
+        String title = rawTitle == null ? "" : rawTitle.strip().replaceAll("\\s+", " ");
+        if (title.length() > 40) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CLUB_TITLE_INVALID");
+        }
+        store.setTitle(id, userId, title.isEmpty() ? null : title);
+    }
+
     /** The owner hands the team over to another member. */
     @Transactional
     public void transfer(CurrentUser actor, UUID id, UUID userId) {
@@ -249,6 +277,9 @@ public class ClubService {
             throw new ApiException(HttpStatus.CONFLICT, "CLUB_NOT_MEMBER");
         }
         store.setOwner(id, userId);
+        // the new owner needs no rank of their own; the old one stays as an officer
+        store.setRole(id, userId, "MEMBER");
+        store.setRole(id, actor.id(), "OFFICER");
         audit.record(actor.id(), AUDIT_TYPE, id, "TRANSFERRED", c.name() + " -> " + store.userName(userId));
     }
 
@@ -359,20 +390,31 @@ public class ClubService {
         return c;
     }
 
+    /** The owner, or an officer of the team: they may invite players and answer requests. */
+    private Club managed(CurrentUser actor, UUID id) {
+        Club c = store.findForUpdate(id).orElseThrow(ClubService::notFound);
+        if (!c.ownerId().equals(actor.id()) && !"OFFICER".equals(store.role(id, actor.id()).orElse(null))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "CLUB_OWNER_ONLY");
+        }
+        return c;
+    }
+
     private ClubView view(CurrentUser actor, Club c) {
         boolean owner = actor != null && c.ownerId().equals(actor.id());
         String you = "NONE";
+        boolean officer = false;
         if (owner) {
             you = "OWNER";
         } else if (actor != null && store.isMember(c.id(), actor.id())) {
-            you = "MEMBER";
+            officer = "OFFICER".equals(store.role(c.id(), actor.id()).orElse(null));
+            you = officer ? "OFFICER" : "MEMBER";
         } else if (actor != null) {
             String open = store.requestKind(c.id(), actor.id()).orElse(null);
             you = INVITE.equals(open) ? "INVITED" : REQUEST.equals(open) ? "REQUESTED" : "NONE";
         }
         return new ClubView(c.id(), c.name(), c.ownerId(), store.userName(c.ownerId()), store.members(c.id()), you,
-                owner ? store.requests(c.id(), INVITE) : List.of(), owner ? store.requests(c.id(), REQUEST) : List.of(),
-                owner && store.hasInvite(c.id()));
+                owner || officer ? store.requests(c.id(), INVITE) : List.of(),
+                owner || officer ? store.requests(c.id(), REQUEST) : List.of(), owner && store.hasInvite(c.id()));
     }
 
     private static String name(String raw) {

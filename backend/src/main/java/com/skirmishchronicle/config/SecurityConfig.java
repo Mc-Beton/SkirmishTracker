@@ -83,7 +83,7 @@ public class SecurityConfig {
                                 "/api/tournaments/*/ba-lists", "/api/tournaments/*/ba-lists/*",
                                 "/api/tournaments/*/ba-lists/*/pdf",
                                 "/api/tournaments/*/leagues", "/api/leagues", "/api/leagues/*", "/api/players/*",
-                                "/api/ranking", "/api/live", "/api/seasons", "/api/seasons/*", "/api/calendar",
+                                "/api/ranking", "/api/clubs/ranking", "/api/clubs/*/page", "/api/live", "/api/seasons", "/api/seasons/*", "/api/calendar",
                                 "/api/calendar.ics", "/api/tournaments/*/calendar.ics", "/api/players/*/versus/*",
                                 // online table: library pictures only (backgrounds, terrain art)
                                 "/api/table/images/*")

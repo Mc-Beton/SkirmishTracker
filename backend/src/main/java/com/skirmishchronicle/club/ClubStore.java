@@ -19,6 +19,14 @@ public class ClubStore {
     public record Person(UUID id, String name, Instant since) {
     }
 
+    /** A member with their rank (MEMBER or OFFICER; the owner is the team's) and the title the owner gave them. */
+    public record Member(UUID id, String name, Instant since, String role, String title) {
+    }
+
+    /** A time a player was in the team; {@code leftAt} is null while they still are. */
+    public record Period(UUID userId, String name, Instant joinedAt, Instant leftAt) {
+    }
+
     /** A team in a list: its name, owner and size. */
     public record Listed(UUID id, String name, String owner, int members) {
     }
@@ -91,6 +99,35 @@ public class ClubStore {
                 rs.getString("display_name"), rs.getTimestamp("joined_at").toInstant()), clubId);
     }
 
+    /** The members with their ranks and titles, the longest in the team first. */
+    public List<Member> membersWithRanks(UUID clubId) {
+        return jdbc.query("select u.id, u.display_name, m.joined_at, m.role, m.title from club_members m join users u on u.id = m.user_id "
+                + "where m.club_id = ? order by m.joined_at, u.display_name", (rs, i) -> new Member(rs.getObject("id", UUID.class),
+                rs.getString("display_name"), rs.getTimestamp("joined_at").toInstant(), rs.getString("role"), rs.getString("title")), clubId);
+    }
+
+    /** MEMBER or OFFICER, if the player is in the team. */
+    public Optional<String> role(UUID clubId, UUID userId) {
+        return jdbc.query("select role from club_members where club_id = ? and user_id = ?", (rs, i) -> rs.getString(1),
+                clubId, userId).stream().findFirst();
+    }
+
+    public void setRole(UUID clubId, UUID userId, String role) {
+        jdbc.update("update club_members set role = ? where club_id = ? and user_id = ?", role, clubId, userId);
+    }
+
+    public void setTitle(UUID clubId, UUID userId, String title) {
+        jdbc.update("update club_members set title = ? where club_id = ? and user_id = ?", title, clubId, userId);
+    }
+
+    /** Everybody who is or was in the team, with the times of their membership. */
+    public List<Period> history(UUID clubId) {
+        return jdbc.query("select h.user_id, u.display_name, h.joined_at, h.left_at from club_history h join users u on u.id = h.user_id "
+                + "where h.club_id = ? order by h.joined_at", (rs, i) -> new Period(rs.getObject("user_id", UUID.class),
+                rs.getString("display_name"), rs.getTimestamp("joined_at").toInstant(),
+                rs.getTimestamp("left_at") == null ? null : rs.getTimestamp("left_at").toInstant()), clubId);
+    }
+
     public int memberCount(UUID clubId) {
         Integer n = jdbc.queryForObject("select count(*) from club_members where club_id = ?", Integer.class, clubId);
         return n == null ? 0 : n;
@@ -104,13 +141,16 @@ public class ClubStore {
 
     /** The player joins: every open invitation and request of theirs is closed, their profile shows the team. */
     public void addMember(UUID clubId, String clubName, UUID userId) {
-        jdbc.update("insert into club_members (club_id, user_id, joined_at) values (?, ?, ?)", clubId, userId, now());
+        Timestamp at = now();
+        jdbc.update("insert into club_members (club_id, user_id, joined_at) values (?, ?, ?)", clubId, userId, at);
+        jdbc.update("insert into club_history (club_id, user_id, joined_at) values (?, ?, ?)", clubId, userId, at);
         jdbc.update("delete from club_requests where user_id = ?", userId);
         jdbc.update("update users set club = ? where id = ?", clubName, userId);
     }
 
     public void removeMember(UUID clubId, UUID userId) {
         jdbc.update("delete from club_members where club_id = ? and user_id = ?", clubId, userId);
+        jdbc.update("update club_history set left_at = ? where club_id = ? and user_id = ? and left_at is null", now(), clubId, userId);
         jdbc.update("update users set club = null where id = ?", userId);
     }
 
